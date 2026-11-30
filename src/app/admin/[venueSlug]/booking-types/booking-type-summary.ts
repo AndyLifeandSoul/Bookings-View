@@ -87,7 +87,8 @@ function formatPounds(pounds: number): string {
 function windowPhrase(w: { earliest: string; latest: string } | undefined): string {
   if (!w || (!w.earliest && !w.latest)) return "arrivals during opening hours";
   if (!w.earliest || !w.latest) return "times half set";
-  const overnight = w.latest <= w.earliest ? " (past midnight)" : "";
+  if (w.earliest === w.latest) return `one sitting at ${w.earliest}`;
+  const overnight = w.latest < w.earliest ? " (past midnight)" : "";
   return `arrivals ${w.earliest} to ${w.latest}${overnight}`;
 }
 
@@ -157,8 +158,6 @@ export function buildSummary(s: SummaryInput): Summary {
       groups.set(key, [...(groups.get(key) ?? []), d]);
       if (w && Boolean(w.earliest) !== Boolean(w.latest)) {
         warnings.push(`${DAY_LONG[d]}: set both the first and last arrival, or leave both blank.`);
-      } else if (w && w.earliest && w.earliest === w.latest) {
-        warnings.push(`${DAY_LONG[d]}: the first and last arrival can't be the same time.`);
       }
     }
     for (const [, groupDays] of groups) {
