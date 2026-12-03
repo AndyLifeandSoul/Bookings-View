@@ -17,7 +17,36 @@ function pounds(pence: number): string {
   return `£${(pence / 100).toFixed(2).replace(/\.00$/, "")}`;
 }
 
-type Extra = { id: string; name: string; description: string | null; pricePence: number; perGuest: boolean; active: boolean; bookingTypes: { bookingTypeId: string }[] };
+type Extra = {
+  id: string;
+  name: string;
+  description: string | null;
+  pricePence: number;
+  perGuest: boolean;
+  active: boolean;
+  availableDaysOfWeek: number[];
+  availableFrom: string | null;
+  availableUntil: string | null;
+  bookingTypes: { bookingTypeId: string }[];
+};
+
+// Monday first, as staff read a week.
+const DAYS: { dow: number; short: string }[] = [
+  { dow: 1, short: "Mon" },
+  { dow: 2, short: "Tue" },
+  { dow: 3, short: "Wed" },
+  { dow: 4, short: "Thu" },
+  { dow: 5, short: "Fri" },
+  { dow: 6, short: "Sat" },
+  { dow: 0, short: "Sun" },
+];
+
+/** "Fri, 17:00 to 20:00" style summary for the list. */
+function whenOffered(x: Extra): string {
+  const days = x.availableDaysOfWeek.length ? DAYS.filter((d) => x.availableDaysOfWeek.includes(d.dow)).map((d) => d.short).join(", ") : "";
+  const times = x.availableFrom && x.availableUntil ? `${x.availableFrom} to ${x.availableUntil}` : "";
+  return [days, times].filter(Boolean).join(", ");
+}
 
 function ExtraFields({ extra, types }: { extra?: Extra; types: { id: string; name: string }[] }) {
   const ticked = new Set(extra?.bookingTypes.map((b) => b.bookingTypeId) ?? []);
@@ -58,6 +87,32 @@ function ExtraFields({ extra, types }: { extra?: Extra; types: { id: string; nam
           <span className="text-xs text-zinc-500">Tick none to offer it with every booking type.</span>
         </fieldset>
       )}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium text-zinc-800">When it&apos;s offered</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {DAYS.map((d) => (
+            <label key={d.dow} className="flex items-center gap-2 text-sm text-zinc-700">
+              <input
+                type="checkbox"
+                name="availableDay"
+                value={d.dow}
+                defaultChecked={extra?.availableDaysOfWeek.includes(d.dow) ?? false}
+                className="h-4 w-4 rounded border-zinc-300"
+              />
+              {d.short}
+            </label>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-700">
+          <span>Bookings starting from</span>
+          <input type="time" name="availableFrom" step={900} defaultValue={extra?.availableFrom ?? ""} className={input} aria-label="Offered for bookings starting from" />
+          <span>until</span>
+          <input type="time" name="availableUntil" step={900} defaultValue={extra?.availableUntil ?? ""} className={input} aria-label="Offered for bookings starting until" />
+        </div>
+        <span className="text-xs text-zinc-500">
+          Tick no days for every day. Leave both times blank for any time. Times are when the booking starts, so 17:00 to 20:00 includes a table sitting down at 20:00.
+        </span>
+      </fieldset>
       {extra && (
         <label className="flex items-center gap-2 text-sm text-zinc-700">
           <input type="hidden" name="active" value="off" />
@@ -109,6 +164,7 @@ export default async function ExtrasPage({ params }: { params: Promise<{ venueSl
                   <p className="truncate font-medium text-zinc-900">{x.name}</p>
                   <p className="truncate text-xs text-zinc-500">
                     {x.bookingTypes.length === 0 ? "Every booking type" : x.bookingTypes.map((b) => typeName.get(b.bookingTypeId)).filter(Boolean).join(", ")}
+                    {whenOffered(x) ? `, ${whenOffered(x)}` : ""}
                     {soldBy.get(x.id) ? `, ${soldBy.get(x.id)} booked so far` : ""}
                   </p>
                 </div>

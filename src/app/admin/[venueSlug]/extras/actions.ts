@@ -11,19 +11,41 @@ async function venueFrom(formData: FormData): Promise<{ id: string; slug: string
   return venue ?? { error: "Unknown venue." };
 }
 
-function readExtra(formData: FormData): { error: string } | { name: string; description: string | null; pricePence: number; perGuest: boolean; active: boolean } {
+type ExtraFields = {
+  name: string;
+  description: string | null;
+  pricePence: number;
+  perGuest: boolean;
+  active: boolean;
+  availableDaysOfWeek: number[];
+  availableFrom: string | null;
+  availableUntil: string | null;
+};
+
+function readExtra(formData: FormData): { error: string } | ExtraFields {
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "Give the extra a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
   const price = Number(String(formData.get("pricePounds") ?? "").trim());
   if (!Number.isFinite(price) || price < 0 || price > 10000) return { error: "Enter a price in pounds, like 6.50." };
   const description = String(formData.get("description") ?? "").trim().slice(0, 160) || null;
+  // When it's offered: ticked days (none = every day) and an optional
+  // window the booking must start in (both blank = any time).
+  const days = [...new Set(formData.getAll("availableDay").map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  const from = String(formData.get("availableFrom") ?? "").trim();
+  const until = String(formData.get("availableUntil") ?? "").trim();
+  const timeRe = /^\d{2}:\d{2}$/;
+  if (Boolean(from) !== Boolean(until)) return { error: "Set both a from and until time, or leave both blank for any time." };
+  if (from && (!timeRe.test(from) || !timeRe.test(until))) return { error: "Use times like 17:00." };
   return {
     name,
     description,
     pricePence: Math.round(price * 100),
     perGuest: formData.get("perGuest") === "on",
     active: formData.has("active") ? formData.getAll("active").includes("on") : true,
+    availableDaysOfWeek: days.length === 7 ? [] : days,
+    availableFrom: from || null,
+    availableUntil: until || null,
   };
 }
 

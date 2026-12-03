@@ -1648,6 +1648,13 @@ model AddOn {
   active      Boolean @default(true)
   sortOrder   Int     @default(0)
   createdAt   DateTime @default(now())
+  /// When this extra is offered, by the booking's day and start time. Empty
+  /// days = every day. Both times blank = any time; otherwise the booking
+  /// must start between them ("HH:mm", inclusive, may run past midnight),
+  /// e.g. Beer Pong with Drinks Tables, Fridays 17:00 to 20:00.
+  availableDaysOfWeek Int[]  @default([])
+  availableFrom       String?
+  availableUntil      String?
   bookingTypes AddOnBookingType[]
   bookingAddOns BookingAddOn[]
 }
