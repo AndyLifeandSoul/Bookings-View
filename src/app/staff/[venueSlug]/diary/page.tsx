@@ -32,6 +32,8 @@ export default async function DiaryPage({
   const prevDate = addDays(dateStr, -1);
   const nextDate = addDays(dateStr, 1);
   const isToday = dateStr === today;
+  // Last night's diary is still "live" in the small hours (a 01:00 close).
+  const isLastNight = nextDate === today;
 
   const [tables, bookingRows, bookingTypes, window] = await Promise.all([
     prisma.table.findMany({
@@ -180,6 +182,7 @@ export default async function DiaryPage({
                   startMinutes={effectiveWindow.startMinutes}
                   endMinutes={effectiveWindow.endMinutes}
                   isToday={isToday}
+                  isLastNight={isLastNight}
                 />
               </div>
             </div>

@@ -94,6 +94,7 @@ export function DiaryGrid({
   startMinutes,
   endMinutes,
   isToday,
+  isLastNight = false,
 }: {
   venueId: string;
   venueSlug: string;
@@ -103,6 +104,8 @@ export function DiaryGrid({
   endMinutes: number;
   /** Only draw the live "now" line (below) when the diary is actually showing today - the same line on a future or past date would just be misleading. */
   isToday: boolean;
+  /** This diary is yesterday's: after midnight its late bookings are still running, so the now line shows there (at 24:30 and so on). */
+  isLastNight?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +119,7 @@ export function DiaryGrid({
   // server-rendered markup never disagrees with the client on "now".
   const [nowMinutes, setNowMinutes] = useState<number | null>(null);
   useEffect(() => {
-    if (!isToday) return;
+    if (!isToday && !isLastNight) return;
     function tick() {
       const d = new Date();
       setNowMinutes(d.getHours() * 60 + d.getMinutes());
@@ -124,7 +127,7 @@ export function DiaryGrid({
     tick();
     const id = setInterval(tick, 30_000);
     return () => clearInterval(id);
-  }, [isToday]);
+  }, [isToday, isLastNight]);
   const [popover, setPopover] = useState<{
     booking: DiaryBooking;
     x: number;
@@ -269,8 +272,13 @@ export function DiaryGrid({
   // null outside the visible window (before service starts, after it ends,
   // or not viewing today at all) so nothing renders rather than pinning the
   // line to an edge and implying "now" is at the start/end of the day.
+  const nowOnThisDiary =
+    nowMinutes === null ? null : isToday ? nowMinutes : isLastNight && nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
   const nowLeftPct =
-    nowMinutes !== null && nowMinutes >= startMinutes && nowMinutes <= endMinutes ? pctLeft(nowMinutes) : null;
+    // Only ever on today's diary. Moving from today to another day keeps
+    // this component mounted with the last "now" still in state, which is
+    // how the line used to follow you onto future days.
+    nowOnThisDiary !== null && nowOnThisDiary >= startMinutes && nowOnThisDiary <= endMinutes ? pctLeft(nowOnThisDiary) : null;
 
   function BookingBlock({
     booking,
