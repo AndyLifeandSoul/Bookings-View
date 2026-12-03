@@ -3,6 +3,7 @@ import { Inbox, Building2 } from "lucide-react";
 import { getOpenEnquiries, type OpenEnquiry } from "@/lib/admin/get-open-enquiries";
 import { Card } from "@/components/ui/card";
 import { ClickableRow } from "@/components/clickable-row";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export default async function AdminEnquiriesPage() {
                           className="border-b border-zinc-50 transition-colors last:border-0 hover:bg-[var(--accent-soft)]/40"
                         >
                           <td className="px-4 py-3 text-zinc-600">{formatDate(enquiry.date)}</td>
-                          <td className="px-4 py-3 tabular-nums text-zinc-600">{enquiry.startTime}</td>
+                          <td className="px-4 py-3 tabular-nums text-zinc-600">{clock(enquiry.startTime)}</td>
                           <td className="px-4 py-3 tabular-nums text-zinc-600">{enquiry.partySize}</td>
                           <td className="px-4 py-3 text-zinc-600">{enquiry.bookingTypeName}</td>
                           <td className="px-4 py-3 font-medium text-zinc-900">

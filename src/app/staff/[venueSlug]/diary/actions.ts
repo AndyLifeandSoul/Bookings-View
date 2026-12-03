@@ -8,6 +8,7 @@ import { getDayWindow } from "@/lib/staff/get-day-window";
 import { toMinutes, formatMinutes } from "@/lib/bookings/time";
 import { formatBookingRef } from "@/lib/bookings/booking-reference";
 import { logBookingEvent } from "@/lib/bookings/events";
+import { clock } from "@/lib/time/clock";
 
 export interface MoveResult {
   ok: boolean;
@@ -71,7 +72,7 @@ export async function moveBookingTable(params: {
   });
   if (conflicts.length > 0) {
     const c = conflicts[0];
-    return { ok: false, error: `${c.tableLabel} is already booked ${c.startTime}-${c.endTime} (${c.customerName}).` };
+    return { ok: false, error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).` };
   }
 
   await prisma.$transaction([
@@ -180,7 +181,7 @@ export async function createWalkIn(params: {
   const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds });
   if (conflicts.length > 0) {
     const c = conflicts[0];
-    return { ok: false, error: `${c.tableLabel} is already booked ${c.startTime}-${c.endTime} (${c.customerName}).` };
+    return { ok: false, error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).` };
   }
 
   const booking = await prisma.$transaction(async (tx) => {

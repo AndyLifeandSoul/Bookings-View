@@ -3,6 +3,7 @@ import { MessageSquare } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { Card } from "@/components/ui/card";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,7 @@ export default async function AdminMessagesPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {booking.venue.name} · {booking.bookingType.name} · {formatDate(booking.date)}, {booking.startTime}
+                      {booking.venue.name} · {booking.bookingType.name} · {formatDate(booking.date)}, {clock(booking.startTime)}
                     </p>
                     {latest && <p className="mt-2 truncate text-sm text-zinc-600">{latest.body}</p>}
                   </div>

@@ -6,6 +6,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { occasionLabel } from "@/lib/bookings/occasions";
 import { ENQUIRY_STAGES } from "@/lib/bookings/enquiry-stages";
 import { StageSelect } from "./stage-select";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -126,7 +127,7 @@ export default async function EnquiriesPage({
                     <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700">{b.partySize}</span>
                   </div>
                   <p className="mt-2 text-sm text-zinc-700">
-                    {b.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} at {b.startTime}
+                    {b.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })} at {clock(b.startTime)}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-500">
                     {b.budgetPence != null && (

@@ -3,6 +3,7 @@ import { MessageSquare } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { Card } from "@/components/ui/card";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function MessagesPage({ params }: { params: Promise<{ venue
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {booking.bookingType.name} · {formatDate(booking.date)}, {booking.startTime}
+                      {booking.bookingType.name} · {formatDate(booking.date)}, {clock(booking.startTime)}
                     </p>
                     {latest && <p className="mt-2 truncate text-sm text-zinc-600">{latest.body}</p>}
                   </div>

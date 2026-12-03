@@ -5,6 +5,7 @@ import { getAllBookings, listBookingTypeNames, type AllBookingsSort } from "@/li
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { ClickableRow } from "@/components/clickable-row";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -151,7 +152,7 @@ export default async function AdminAllBookingsPage({ searchParams }: { searchPar
                       <td className="px-4 py-3 text-zinc-600">{b.venueName}</td>
                       <td className="px-4 py-3 text-zinc-600">{formatDate(b.date)}</td>
                       <td className="px-4 py-3 tabular-nums text-zinc-600">
-                        {b.startTime}–{b.endTime}
+                        {clock(b.startTime)}–{clock(b.endTime)}
                       </td>
                       <td className="px-4 py-3 tabular-nums text-zinc-600">{b.partySize}</td>
                       <td className="px-4 py-3 text-zinc-600">{b.bookingTypeName}</td>

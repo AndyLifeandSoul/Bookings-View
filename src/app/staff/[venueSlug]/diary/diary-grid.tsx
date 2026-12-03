@@ -8,6 +8,7 @@ import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, Aler
 import { moveBookingTable } from "./actions";
 import { checkInBooking, checkOutBooking, undoCheckOut } from "../bookings/[id]/actions";
 import { buttonStyles } from "@/components/ui/button";
+import { clock } from "@/lib/time/clock";
 
 export interface DiaryTable {
   id: string;
@@ -308,7 +309,7 @@ export function DiaryGrid({
           );
         }}
         onClick={(e) => openPopover(booking, e)}
-        title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${booking.startTime}-${booking.endTime}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
+        title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
         className={`absolute top-1 bottom-1 flex cursor-pointer flex-col overflow-hidden rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"} ${booking.checkedOutAt ? "opacity-50" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
         style={{ left: `${pctLeft(toMinutes(booking.startTime))}%`, width: `${pctWidth(toMinutes(booking.startTime), toMinutes(booking.endTime))}%` }}
       >
@@ -333,7 +334,7 @@ export function DiaryGrid({
         <span className="flex flex-1 flex-col justify-center overflow-hidden px-2">
           <span className="truncate font-medium">{booking.customerName}</span>
           <span className="truncate opacity-80">
-            {booking.partySize} · {booking.startTime}
+            {booking.partySize} · {clock(booking.startTime)}
           </span>
         </span>
       </button>
@@ -384,7 +385,7 @@ export function DiaryGrid({
                   title={booking.bookingTypeName}
                 />
                 <span className="font-medium">{booking.customerName}</span> · {booking.partySize} ·{" "}
-                {booking.startTime}-{booking.endTime}
+                {clock(booking.startTime)}-{clock(booking.endTime)}
                 {booking.hasPreOrder && <UtensilsCrossed className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2.25} />}
                 {booking.notes && <StickyNote className="h-3 w-3 shrink-0 opacity-60" strokeWidth={2.25} />}
               </button>
@@ -493,7 +494,7 @@ export function DiaryGrid({
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-zinc-900">{popover.booking.customerName}</p>
                 <p className="text-xs text-zinc-500">
-                  {popover.booking.partySize} guests · {popover.booking.startTime}-{popover.booking.endTime} ·{" "}
+                  {popover.booking.partySize} guests · {clock(popover.booking.startTime)}-{clock(popover.booking.endTime)} ·{" "}
                   {popover.booking.bookingTypeName}
                 </p>
                 {popover.booking.allergy && (

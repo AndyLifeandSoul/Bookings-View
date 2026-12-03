@@ -4,6 +4,7 @@ import { buildManageBookingLink } from "@/lib/pre-order/links";
 import { logOutboundEmail } from "./log-message";
 import { resolveVenueLogoUrl } from "@/lib/venues/logo";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
+import { clock } from "@/lib/time/clock";
 
 /**
  * Sends the branded booking/enquiry confirmation for a staff-entered
@@ -72,7 +73,7 @@ export async function sendBookingConfirmationEmail(params: {
   const details = [
     ...(params.bookingRef ? [{ label: "Reference", value: params.bookingRef }] : []),
     { label: "Date", value: dateLabel },
-    { label: "Time", value: params.startTime },
+    { label: "Time", value: clock(params.startTime) },
     { label: "Booking type", value: params.bookingTypeName },
     { label: "Party size", value: String(params.partySize) },
   ];

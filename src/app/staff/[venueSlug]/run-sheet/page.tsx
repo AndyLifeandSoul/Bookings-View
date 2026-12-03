@@ -5,6 +5,7 @@ import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { occasionLabel } from "@/lib/bookings/occasions";
 import { PrintButton } from "../bookings/[id]/pre-order/print/print-button";
 import { buttonStyles } from "@/components/ui/button";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +117,7 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
           <ul className="mt-1 text-sm">
             {allergies.map((b) => (
               <li key={b.id}>
-                {b.startTime} {b.customerName} ({b.bookingTables.map((t) => t.table.label).join("+") || "no table"}): {b.dietaryNotes}
+                {clock(b.startTime)} {b.customerName} ({b.bookingTables.map((t) => t.table.label).join("+") || "no table"}): {b.dietaryNotes}
               </li>
             ))}
           </ul>
@@ -162,7 +163,7 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
             ].filter(Boolean);
             return (
               <tr key={b.id} className="break-inside-avoid border-b border-zinc-300 align-top">
-                <td className="py-1.5 pr-2 font-semibold tabular-nums">{b.startTime}</td>
+                <td className="py-1.5 pr-2 font-semibold tabular-nums">{clock(b.startTime)}</td>
                 <td className="py-1.5 pr-2">
                   <span className="font-semibold">{b.customerName}</span>
                   {flags.get(b.id)?.tags.length ? <span className="ml-1 text-xs font-semibold uppercase">[{flags.get(b.id)!.tags.join(", ")}]</span> : null}
@@ -173,7 +174,7 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
                 <td className="py-1.5 pr-2">{b.bookingTables.map((t) => t.table.label).join(" + ") || "-"}</td>
                 <td className="py-1.5 pr-2">
                   {b.bookingType.name}
-                  <div className="text-xs text-zinc-600">until {b.endTime}</div>
+                  <div className="text-xs text-zinc-600">until {clock(b.endTime)}</div>
                 </td>
                 <td className="py-1.5 pr-2">
                   {b.dietaryNotes && <div className="font-semibold">Allergy: {b.dietaryNotes}</div>}

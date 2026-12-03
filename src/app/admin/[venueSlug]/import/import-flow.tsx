@@ -7,6 +7,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { previewBookingsImport, runBookingsImport, type ImportResult, type PreviewResult } from "./actions";
+import { clock } from "@/lib/time/clock";
 
 type Preview = Extract<PreviewResult, { rows: unknown }>;
 type Done = Extract<ImportResult, { imported: number }>;
@@ -66,7 +67,7 @@ export function ImportFlow({ venueSlug }: { venueSlug: string }) {
             <ul className="mt-1 list-disc pl-5">
               {done.needTables.map((n) => (
                 <li key={n.line}>
-                  {n.name}, {n.partySize} guests, {day(n.dateStr)} at {n.startTime}
+                  {n.name}, {n.partySize} guests, {day(n.dateStr)} at {clock(n.startTime)}
                 </li>
               ))}
             </ul>

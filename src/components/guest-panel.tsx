@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import type { CustomerProfile, GuestVisit } from "@/lib/admin/customer-record";
 import { guestStats } from "@/lib/admin/customer-record";
 import { PRESET_TAGS } from "@/lib/admin/guest-tags";
+import { clock } from "@/lib/time/clock";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function day(d: Date): string {
@@ -113,7 +114,7 @@ export function GuestPanel({
               <li key={v.id}>
                 <Link href={visitHref(v)} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 hover:bg-zinc-50">
                   <span className="text-zinc-800">
-                    {day(v.date)} at {v.startTime}, {v.partySize} guests
+                    {day(v.date)} at {clock(v.startTime)}, {v.partySize} guests
                     <span className="text-zinc-500">, {v.typeName} at {v.venueName}</span>
                   </span>
                   <span className={`text-xs font-semibold ${v.status === "NO_SHOW" ? "text-red-700" : v.status === "CANCELLED" ? "text-zinc-500" : "text-zinc-700"}`}>

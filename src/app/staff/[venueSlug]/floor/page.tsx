@@ -5,6 +5,7 @@ import { guestFlagsFor } from "@/lib/admin/guest-flags";
 import { buttonStyles } from "@/components/ui/button";
 import type { LiveState } from "@/components/floor-plan";
 import { FloorLive } from "./floor-live";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -92,11 +93,11 @@ export default async function LiveFloorPage({
       const name = current.customerName.split(" ")[0] + vip(current);
       const allergy = current.dietaryNotes || flags.get(current.id)?.allergies ? " · allergy" : "";
       if (current.checkedInAt) {
-        live[t.id] = { tone: "seated", title: name, sub: `${current.partySize} · till ${current.endTime}${allergy}`, href: href(current) };
+        live[t.id] = { tone: "seated", title: name, sub: `${current.partySize} · till ${clock(current.endTime)}${allergy}`, href: href(current) };
       } else if (atMin - s > 15) {
         live[t.id] = { tone: "late", title: name, sub: `${current.partySize} · ${atMin - s}m late`, href: href(current) };
       } else {
-        live[t.id] = { tone: "due", title: name, sub: `${current.partySize} at ${current.startTime}${allergy}`, href: href(current) };
+        live[t.id] = { tone: "due", title: name, sub: `${current.partySize} at ${clock(current.startTime)}${allergy}`, href: href(current) };
       }
       continue;
     }
@@ -105,8 +106,8 @@ export default async function LiveFloorPage({
       const gap = span(next).s - atMin;
       live[t.id] =
         gap <= 60
-          ? { tone: "soon", title: next.customerName.split(" ")[0] + vip(next), sub: `${next.partySize} at ${next.startTime}`, href: href(next) }
-          : { tone: "free", sub: `next ${next.startTime}` };
+          ? { tone: "soon", title: next.customerName.split(" ")[0] + vip(next), sub: `${next.partySize} at ${clock(next.startTime)}`, href: href(next) }
+          : { tone: "free", sub: `next ${clock(next.startTime)}` };
     }
   }
 

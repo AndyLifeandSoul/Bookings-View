@@ -38,6 +38,7 @@ import { TableSelectionFields } from "./table-selection-fields";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import type { PaymentPurpose, PaymentStatus } from "@/generated/prisma";
 import { CloseModalButton } from "./close-modal-button";
+import { clock } from "@/lib/time/clock";
 
 // NO_SHOW is deliberately left out - it has its own one-click button in the
 // quick actions row below (see markNoShow), matching DesignMyNight's
@@ -219,7 +220,7 @@ export async function BookingDetailsBody({
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{booking.customerName}</h1>
             <p className="text-sm text-zinc-500">
-              {booking.bookingRef ?? booking.id} · {booking.bookingType.name} · {formatDate(booking.date)}, {booking.startTime} to {booking.endTime} ·{" "}
+              {booking.bookingRef ?? booking.id} · {booking.bookingType.name} · {formatDate(booking.date)}, {clock(booking.startTime)} to {clock(booking.endTime)} ·{" "}
               {booking.partySize} guests
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, CalendarX2, UtensilsCrossed } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { clock } from "@/lib/time/clock";
 
 export interface ListBooking {
   id: string;
@@ -98,7 +99,7 @@ export function BookingListSearch({ bookings, venueSlug }: { bookings: ListBooki
                             href={`/staff/${venueSlug}/bookings/${booking.id}`}
                             className="transition-colors hover:text-[var(--accent)] hover:underline"
                           >
-                            {booking.startTime}–{booking.endTime}
+                            {clock(booking.startTime)}–{clock(booking.endTime)}
                           </Link>
                         </td>
                         <td className="px-4 py-3 tabular-nums text-zinc-600">{booking.partySize}</td>

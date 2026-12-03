@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/client";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { groupPreOrderItems } from "@/lib/pre-order/group-items";
 import { PrintButton } from "./print-button";
+import { clock } from "@/lib/time/clock";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export default async function PreOrderPrintPage({
       <h1 className="text-2xl font-bold text-black">{booking.customerName}</h1>
       <p className="mt-1 text-base text-zinc-700">
         {booking.bookingRef ? `${booking.bookingRef} · ` : ""}
-        {formatDate(booking.date)}, {booking.startTime} · party of {booking.partySize} · {venue.name}
+        {formatDate(booking.date)}, {clock(booking.startTime)} · party of {booking.partySize} · {venue.name}
       </p>
 
       {booking.preOrder.notes && (

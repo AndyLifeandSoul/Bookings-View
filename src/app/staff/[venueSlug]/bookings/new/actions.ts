@@ -12,6 +12,7 @@ import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmat
 import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion } from "@/lib/bookings/occasions";
 import { computeTableAvailability, type TableAvailabilityInfo } from "@/lib/staff/recommend-tables";
+import { clock } from "@/lib/time/clock";
 
 /** Same "trust nothing but the session" shape as the booking-details actions - see that file's requireVenueAccess doc comment. */
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
@@ -100,7 +101,7 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
 
     const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds });
     if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${c.startTime}-${c.endTime})`))];
+      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
       return { error: `Can't book, already booked at this time: ${names.join(", ")}.` };
     }
   }

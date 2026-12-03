@@ -22,6 +22,7 @@ import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion, occasionLabel } from "@/lib/bookings/occasions";
 import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
+import { clock } from "@/lib/time/clock";
 
 /** Who to name in the booking history for this request. */
 async function actorName(): Promise<string> {
@@ -121,7 +122,7 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
       excludeBookingId: id,
     });
     if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${c.startTime}-${c.endTime})`))];
+      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
       return { error: `Its table is taken at the new time: ${names.join(", ")}. Change the table first, or pick another time.` };
     }
   }
@@ -242,7 +243,7 @@ export async function cancelBookingAction(formData: FormData): Promise<ActionRes
       heading: "Your booking has been cancelled",
       intro: [
         `Hi ${booking.customerName},`,
-        `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${booking.startTime} has been cancelled.${reason ? ` ${reason}` : ""}`,
+        `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${clock(booking.startTime)} has been cancelled.${reason ? ` ${reason}` : ""}`,
         ...(refund && !refundNote.includes("failed") ? ["Anything you paid has been refunded to your card and should arrive within 5 to 10 working days."] : []),
       ],
       outro: ["Reply to this email if you have any questions."],
@@ -340,7 +341,7 @@ export async function reassignTables(formData: FormData): Promise<ActionResult> 
       excludeBookingId: id,
     });
     if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${c.startTime}-${c.endTime})`))];
+      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
       return { error: `Can't assign, already booked at this time: ${names.join(", ")}.` };
     }
   }
@@ -972,7 +973,7 @@ export async function shiftBookingRunningLate(formData: FormData): Promise<Actio
       excludeBookingId: id,
     });
     if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${c.startTime}-${c.endTime})`))];
+      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
       return { error: `Can't push back ${minutesRaw} minutes, already booked at that time: ${names.join(", ")}.` };
     }
   }

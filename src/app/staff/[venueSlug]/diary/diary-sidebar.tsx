@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MessageSquare, UtensilsCrossed, BadgePoundSterling, StickyNote } from "lucide-react";
 import type { DiaryBooking, DiaryTable } from "./diary-grid";
+import { clock } from "@/lib/time/clock";
 
 /**
  * The collapsible booking list beside the diary grid, matching DMN's diary
@@ -91,7 +92,7 @@ export function DiarySidebar({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span className="truncate font-medium text-zinc-900">{b.customerName}</span>
-                      <span className="shrink-0 text-xs tabular-nums text-zinc-500">{b.startTime}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-zinc-500">{clock(b.startTime)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
                       <span>x{b.partySize}</span>
