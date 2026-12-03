@@ -1,3 +1,4 @@
+import { nightTime } from "@/lib/bookings/night-time";
 /**
  * Reads a bookings export from another booking system (built around the
  * Collins / DesignMyNight export, and tolerant of simpler spreadsheets with
@@ -200,7 +201,9 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
     const fileRef = get(r, "ref") || null;
     const name = get(r, "name") || [get(r, "firstName"), get(r, "lastName")].filter(Boolean).join(" ");
     const dateStr = parseDate(get(r, "date"));
-    const startTime = parseTime(get(r, "time"));
+    // 00:30 in the old system's export is that night's 00:30 (stored 24:30), audit D2.
+    const parsedTime = parseTime(get(r, "time"));
+    const startTime = parsedTime ? nightTime(parsedTime) : null;
     const guests = Number(get(r, "guests"));
     const partySize = Number.isInteger(guests) && guests > 0 ? guests : null;
     const dur = Number(get(r, "duration"));

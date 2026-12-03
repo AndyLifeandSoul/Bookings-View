@@ -46,13 +46,13 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           </div>
         )}
         <Card className="mt-6 p-5">
-          <TwoStepPanel enabledAt={user.totpEnabledAt ? user.totpEnabledAt.toISOString() : null} />
+          <TwoStepPanel enabledAt={user.totpEnabledAt ? user.totpEnabledAt.toISOString() : null} canTurnOff={session.role === "STAFF"} />
         </Card>
         <Card className="mt-4 p-5">
           <PasswordPanel />
         </Card>
         <p className="mt-4 text-xs text-zinc-500">
-          After 5 wrong passwords or codes in a row, a login is locked for 15 minutes. An owner can unlock it, reset the password or switch two-step sign-in off from Staff.
+          After 5 wrong passwords or codes from one device, that device is locked out of this login for 15 minutes; after 30 from anywhere in an hour, the login is locked everywhere for 15 minutes. An owner can unlock it, reset the password or switch two-step sign-in off from Staff. Forgotten your password? Use the link on the sign-in page.
         </p>
       </div>
     </div>

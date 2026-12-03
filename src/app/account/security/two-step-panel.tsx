@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { buttonStyles } from "@/components/ui/button";
 import { confirmTotpSetup, disableTotp, startTotpSetup } from "./actions";
 
-export function TwoStepPanel({ enabledAt }: { enabledAt: string | null }) {
+/** canTurnOff is false for owner and manager logins, which must keep it on (audit H8). */
+export function TwoStepPanel({ enabledAt, canTurnOff = true }: { enabledAt: string | null; canTurnOff?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function TwoStepPanel({ enabledAt }: { enabledAt: string | null }) {
               Since {new Date(enabledAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. You&apos;ll be asked for a code from your authenticator app each time you sign in.
             </div>
           </div>
-          {!turningOff && (
+          {!turningOff && canTurnOff && (
             <button type="button" className={buttonStyles("secondary", "sm")} onClick={() => setTurningOff(true)}>
               Turn off
             </button>
