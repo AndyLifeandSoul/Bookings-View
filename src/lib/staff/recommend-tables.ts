@@ -15,6 +15,9 @@ export interface TableAvailabilityInfo {
   recommendedTableIds: string[];
 }
 
+/** Extra seats a table may have over the snuggest fit and still count as a good fit. */
+const SIZE_GIVE = 2;
+
 interface CandidateTable {
   id: string;
   minCovers: number;
@@ -88,17 +91,29 @@ export async function computeTableAvailability(params: {
     return true;
   });
 
-  const singleFit = available
-    .filter((t) => partySize >= t.minCovers && partySize <= t.maxCovers)
-    .sort((a, b) => {
-      const p = priorityOf(a) - priorityOf(b);
-      if (p !== 0) return p;
+  const fits = available.filter((t) => partySize >= t.minCovers && partySize <= t.maxCovers);
+  if (fits.length > 0) {
+    // Best area first, then a good fit (within SIZE_GIVE seats of the
+    // snuggest table there), then spread the day's bookings: the table with
+    // the fewest bookings that day, so non-overlapping bookings don't all
+    // stack on one table (three brunches on one Saturday all on Table 2).
+    const topPriority = Math.min(...fits.map(priorityOf));
+    const inArea = fits.filter((t) => priorityOf(t) === topPriority);
+    const snuggest = Math.min(...inArea.map((t) => t.maxCovers));
+    const goodFit = inArea.filter((t) => t.maxCovers <= snuggest + SIZE_GIVE);
+    const usage = await prisma.bookingTable.groupBy({
+      by: ["tableId"],
+      where: { tableId: { in: goodFit.map((t) => t.id) }, booking: { venueId, date, status: { notIn: ["CANCELLED"] } } },
+      _count: { _all: true },
+    });
+    const uses = new Map(usage.map((u) => [u.tableId, u._count._all]));
+    const pick = goodFit.sort((a, b) => {
+      const u = (uses.get(a.id) ?? 0) - (uses.get(b.id) ?? 0);
+      if (u !== 0) return u;
       if (a.maxCovers !== b.maxCovers) return a.maxCovers - b.maxCovers;
       return a.sortOrder - b.sortOrder;
-    });
-
-  if (singleFit.length > 0) {
-    return { unavailableTableIds, recommendedTableIds: [singleFit[0].id] };
+    })[0];
+    return { unavailableTableIds, recommendedTableIds: [pick.id] };
   }
 
   const combinationRows = await prisma.tableCombination.findMany({
