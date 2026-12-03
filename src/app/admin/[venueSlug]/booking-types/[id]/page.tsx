@@ -4,6 +4,9 @@ import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { ActionForm } from "@/components/action-form";
 import { BookingTypeFields } from "../booking-type-fields";
 import { updateBookingType } from "../actions";
+import { Card } from "@/components/ui/card";
+import { GuestPreview } from "./guest-preview";
+import { SpecialDatesList, type UpcomingDate } from "./special-dates-list";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +29,23 @@ export default async function EditBookingTypePage({
   ]);
   if (!bookingType) notFound();
 
+  // Upcoming special dates and this type's own exceptions (audit S11).
+  const today = new Date();
+  const todayStr = today.toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+  const from = new Date(`${todayStr}T00:00:00.000Z`);
+  const until = new Date(from.getTime() + 90 * 24 * 60 * 60 * 1000);
+  const venueDates = await prisma.openingHoursOverride.findMany({
+    where: { venueId: venue.id, dateTo: { gte: from }, dateFrom: { lte: until } },
+    orderBy: { dateFrom: "asc" },
+    select: { dateFrom: true, dateTo: true, canBook: true, startTime: true, endTime: true, note: true },
+  });
+  const upcoming: UpcomingDate[] = [
+    ...venueDates.map((d) => ({ ...d, source: "venue" as const })),
+    ...bookingType.dateOverrides
+      .filter((o) => o.dateTo >= from && o.dateFrom <= until)
+      .map((o) => ({ dateFrom: o.dateFrom, dateTo: o.dateTo, canBook: o.allow, startTime: o.startTime, endTime: o.endTime, note: o.note, source: "type" as const, allow: o.allow })),
+  ].sort((a, b) => a.dateFrom.getTime() - b.dateFrom.getTime() || (a.source === "type" ? 1 : -1));
+
   return (
     <div className="flex flex-col gap-4">
       <h2 className="text-base font-semibold tracking-tight text-zinc-900">Edit {bookingType.name}</h2>
@@ -33,6 +53,12 @@ export default async function EditBookingTypePage({
         <input type="hidden" name="venueId" value={venue.id} />
         <BookingTypeFields defaults={bookingType} areas={areas} menus={menus} addOns={addOns} submitLabel="Save changes" />
       </ActionForm>
+      <Card className="p-5">
+        <GuestPreview venueId={venue.id} bookingTypeId={bookingType.id} today={todayStr} />
+      </Card>
+      <Card className="p-5">
+        <SpecialDatesList items={upcoming} openOnSpecialDates={bookingType.openOnSpecialDates !== false} />
+      </Card>
     </div>
   );
 }

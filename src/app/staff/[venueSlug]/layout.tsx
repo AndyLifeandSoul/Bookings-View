@@ -3,6 +3,7 @@ import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { venuesForSession } from "@/lib/staff/venue-access";
 import { getUnreadMessageCount } from "@/lib/staff/get-unread-message-count";
 import { getPendingEnquiryCount } from "@/lib/staff/get-pending-enquiry-count";
+import { getAttentionCounts } from "@/lib/staff/get-attention-counts";
 import { TopBar } from "@/components/top-bar";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
@@ -39,6 +40,7 @@ export default async function StaffVenueLayout({
     getUnreadMessageCount(venue.id),
     getPendingEnquiryCount(venue.id),
   ]);
+  const attention = venues.length > 1 ? await getAttentionCounts(venues.map((v) => v.id)) : {};
 
   return (
     <StaffNameProvider required={session.role === "STAFF"} venueLabel={session.name}>
@@ -64,7 +66,7 @@ export default async function StaffVenueLayout({
           <div className="flex items-center gap-3">
             {/* The switcher already shows the venue; the plain name is for logins with only one venue. */}
             {venues.length <= 1 && <span className="hidden text-sm font-medium text-zinc-200 sm:inline">{venue.name}</span>}
-            <VenueSwitcher venues={venues} currentSlug={venue.slug} variant="dark" />
+            <VenueSwitcher venues={venues} currentSlug={venue.slug} variant="dark" attention={attention} />
             {session.role !== "STAFF" && (
               <Link
                 href={`/admin/${venue.slug}/details`}

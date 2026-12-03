@@ -22,9 +22,12 @@ export function VenueSwitcher({
   venues,
   currentSlug,
   variant = "light",
+  attention,
 }: {
   venues: VenueOption[];
   currentSlug: string;
+  /** Unread messages plus open enquiries per venue id (audit S8), so other venues' new items show here. */
+  attention?: Record<string, number>;
   /** "dark" for use inside TopBar (staff app's dark top nav); "light" (default) for the venue-settings sub-nav, which sits on the page's white/zinc-50 background. */
   variant?: "light" | "dark";
 }) {
@@ -32,6 +35,9 @@ export function VenueSwitcher({
   const pathname = usePathname();
 
   if (venues.length <= 1) return null;
+
+  const others = venues.filter((v) => v.slug !== currentSlug && (attention?.[v.id] ?? 0) > 0);
+  const othersTotal = others.reduce((sum, v) => sum + (attention?.[v.id] ?? 0), 0);
 
   function handleChange(nextSlug: string) {
     if (nextSlug === currentSlug) return;
@@ -42,7 +48,8 @@ export function VenueSwitcher({
   }
 
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-2">
+      <div className="relative">
       <Building2
         className={`pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${
           variant === "dark" ? "text-zinc-400" : "text-zinc-400"
@@ -66,10 +73,22 @@ export function VenueSwitcher({
         {venues.map((v) => (
           <option key={v.slug} value={v.slug}>
             {v.name}
+            {(attention?.[v.id] ?? 0) > 0 ? ` (${attention?.[v.id]} new)` : ""}
           </option>
         ))}
       </select>
       <ChevronsUpDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" strokeWidth={2.25} aria-hidden />
+      </div>
+      {othersTotal > 0 && (
+        <button
+          type="button"
+          onClick={() => handleChange(others[0]!.slug)}
+          title={others.map((v) => `${v.name}: ${attention?.[v.id]} new`).join(", ")}
+          className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-semibold text-amber-950 hover:bg-amber-300"
+        >
+          {others.length === 1 ? `${others[0]!.name}: ${othersTotal} new` : `${othersTotal} new elsewhere`}
+        </button>
+      )}
     </div>
   );
 }
