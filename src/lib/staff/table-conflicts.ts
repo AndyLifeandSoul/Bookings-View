@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import type { Prisma } from "@/generated/prisma";
 import { toMinutes, rangesOverlap } from "@/lib/bookings/time";
 
 export interface TableConflict {
@@ -29,14 +30,14 @@ export async function findTableConflicts(params: {
   endTime: string;
   tableIds: string[];
   excludeBookingId?: string;
-}): Promise<TableConflict[]> {
+}, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<TableConflict[]> {
   const { venueId, date, startTime, endTime, tableIds, excludeBookingId } = params;
   if (tableIds.length === 0) return [];
 
   const start = toMinutes(startTime);
   const end = toMinutes(endTime);
 
-  const rows = await prisma.bookingTable.findMany({
+  const rows = await db.bookingTable.findMany({
     where: {
       tableId: { in: tableIds },
       table: { venueId },

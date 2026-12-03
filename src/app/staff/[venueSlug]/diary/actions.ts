@@ -10,6 +10,9 @@ import { formatBookingRef } from "@/lib/bookings/booking-reference";
 import { logBookingEvent } from "@/lib/bookings/events";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
+import { nightTime } from "@/lib/bookings/night-time";
+import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
 
 export interface MoveResult {
   ok: boolean;
@@ -35,6 +38,8 @@ export async function moveBookingTable(params: {
   venueSlug: string;
   /** Set when the block was dragged sideways: the new arrival time, keeping the same length. */
   newStartTime?: string;
+  /** Who is moving it, asked on a shared venue login (audit S4). */
+  actedBy?: string;
 }): Promise<MoveResult> {
   const { bookingId, fromTableId, toTableId, venueId, venueSlug, newStartTime } = params;
   if (fromTableId === toTableId && !newStartTime) return { ok: true };
@@ -44,6 +49,8 @@ export async function moveBookingTable(params: {
   if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That booking doesn't belong to your venue." };
   }
+  const actor = actorLabel(session, params.actedBy);
+  if (!actor) return { ok: false, error: NAME_NEEDED };
 
   const booking = await prisma.booking.findFirst({
     where: { id: bookingId, venueId },
@@ -57,37 +64,37 @@ export async function moveBookingTable(params: {
   let startTime = booking.startTime;
   let endTime = booking.endTime;
   if (newStartTime && /^\d{2}:\d{2}$/.test(newStartTime)) {
+    // The diary already sends 24:30 for half past midnight; 00:30 would be
+    // that morning, so it's read as the same night too (audit D2).
     const length = toMinutes(booking.endTime) - toMinutes(booking.startTime);
-    startTime = newStartTime;
-    endTime = formatMinutes(toMinutes(newStartTime) + (length > 0 ? length : length + 1440));
+    startTime = nightTime(newStartTime);
+    endTime = formatMinutes(toMinutes(startTime) + (length > 0 ? length : length + 1440));
   }
   // Every table the booking will sit on after the move, checked at the (possibly new) time.
   const tablesAfter = [...new Set([...booking.bookingTables.map((t) => t.tableId).filter((t) => t !== fromTableId), toTableId])];
-  const conflicts = await findTableConflicts({
-    venueId,
-    date: booking.date,
-    startTime,
-    endTime,
-    tableIds: tablesAfter,
-    excludeBookingId: bookingId,
+  // Check and move under the venue's lock for that night (audit D3).
+  const clash = await withVenueDayLock(venueId, booking.date, async (tx) => {
+    const conflicts = await findTableConflicts(
+      { venueId, date: booking.date, startTime, endTime, tableIds: tablesAfter, excludeBookingId: bookingId },
+      tx,
+    );
+    if (conflicts.length > 0) {
+      const c = conflicts[0];
+      return `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).`;
+    }
+    if (fromTableId && fromTableId !== toTableId) await tx.bookingTable.deleteMany({ where: { bookingId, tableId: fromTableId } });
+    if (fromTableId !== toTableId && !booking.bookingTables.some((t) => t.tableId === toTableId)) {
+      await tx.bookingTable.create({ data: { bookingId, tableId: toTableId } });
+    }
+    if (startTime !== booking.startTime) await tx.booking.update({ where: { id: bookingId }, data: { startTime, endTime } });
+    return null;
   });
-  if (conflicts.length > 0) {
-    const c = conflicts[0];
-    return { ok: false, error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).` };
-  }
-
-  await prisma.$transaction([
-    ...(fromTableId && fromTableId !== toTableId ? [prisma.bookingTable.deleteMany({ where: { bookingId, tableId: fromTableId } })] : []),
-    ...(fromTableId !== toTableId && !booking.bookingTables.some((t) => t.tableId === toTableId)
-      ? [prisma.bookingTable.create({ data: { bookingId, tableId: toTableId } })]
-      : []),
-    ...(startTime !== booking.startTime ? [prisma.booking.update({ where: { id: bookingId }, data: { startTime, endTime } })] : []),
-  ]);
+  if (clash) return { ok: false, error: clash };
   await logBookingEvent({
     bookingId,
-    actor: session.name,
+    actor,
     kind: "moved",
-    detail: [fromTableId !== toTableId ? `moved to ${toTable.label}` : null, startTime !== booking.startTime ? `time changed to ${startTime} to ${endTime}` : null]
+    detail: [fromTableId !== toTableId ? `moved to ${toTable.label}` : null, startTime !== booking.startTime ? `time changed to ${clock(startTime)} to ${clock(endTime)}` : null]
       .filter(Boolean)
       .join(", ")
       .replace(/^./, (c) => c.toUpperCase()),
@@ -142,18 +149,24 @@ export async function createWalkIn(params: {
   bookingTypeId: string;
   /** "HH:mm", the client's current local time — see this function's doc comment. */
   startTime: string;
+  /** Who added it, asked on a shared venue login (audit S4). */
+  actedBy?: string;
 }): Promise<WalkInResult> {
-  const { venueId, venueSlug, date: dateStr, partySize, tableIds, bookingTypeId, startTime } = params;
+  const { venueId, venueSlug, date: dateStr, partySize, tableIds, bookingTypeId } = params;
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
   if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That venue isn't yours." };
   }
+  const actor = actorLabel(session, params.actedBy);
+  if (!actor) return { ok: false, error: NAME_NEEDED };
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { ok: false, error: "Invalid date." };
   const date = new Date(`${dateStr}T00:00:00.000Z`);
-  if (!/^\d{1,2}:\d{2}$/.test(startTime)) return { ok: false, error: "Invalid start time." };
+  if (!/^\d{1,2}:\d{2}$/.test(params.startTime)) return { ok: false, error: "Invalid start time." };
+  // A walk-in at 00:30 on Friday night's diary is stored 24:30 (audit D2).
+  const startTime = nightTime(params.startTime);
   if (!Number.isInteger(partySize) || partySize < 1) return { ok: false, error: "Party size must be at least 1." };
   if (tableIds.length === 0) return { ok: false, error: "Pick at least one table." };
 
@@ -179,13 +192,12 @@ export async function createWalkIn(params: {
   }
   const endTime = formatMinutes(endMinutes);
 
-  const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds });
-  if (conflicts.length > 0) {
-    const c = conflicts[0];
-    return { ok: false, error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).` };
-  }
-
-  const booking = await prisma.$transaction(async (tx) => {
+  const booking = await withVenueDayLock(venueId, date, async (tx) => {
+    const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds }, tx);
+    if (conflicts.length > 0) {
+      const c = conflicts[0];
+      return { error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).` };
+    }
     let bookingRef: string | null = null;
     if (venue.bookingCode) {
       const updated = await tx.venue.update({
@@ -214,6 +226,9 @@ export async function createWalkIn(params: {
       },
     });
   });
+
+  if ("error" in booking) return { ok: false, error: booking.error };
+  await logBookingEvent({ bookingId: booking.id, actor, kind: "created", detail: `Walk-in for ${partySize} added at ${clock(startTime)}` });
 
   revalidatePath(`/staff/${venueSlug}/diary`);
   return { ok: true, bookingId: booking.id };

@@ -14,6 +14,9 @@ import { isOccasion } from "@/lib/bookings/occasions";
 import { computeTableAvailability, type TableAvailabilityInfo } from "@/lib/staff/recommend-tables";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { actorLabel, sessionNeedsName } from "@/lib/staff/actor";
+import { nightRange } from "@/lib/bookings/night-time";
+import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
 
 /** Same "trust nothing but the session" shape as the booking-details actions - see that file's requireVenueAccess doc comment. */
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
@@ -58,11 +61,13 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
   const date = new Date(`${dateStr}T00:00:00.000Z`);
   const isSameDay = date.getTime() === todayUtcDateOnly().getTime();
 
-  const startTime = String(formData.get("startTime") ?? "").trim();
-  const endTime = String(formData.get("endTime") ?? "").trim();
-  if (!/^\d{1,2}:\d{2}$/.test(startTime) || !/^\d{1,2}:\d{2}$/.test(endTime)) {
+  const startRaw = String(formData.get("startTime") ?? "").trim();
+  const endRaw = String(formData.get("endTime") ?? "").trim();
+  if (!/^\d{1,2}:\d{2}$/.test(startRaw) || !/^\d{1,2}:\d{2}$/.test(endRaw)) {
     return { error: "Start and end time are required." };
   }
+  // 00:30 on Friday's booking means Friday night (stored 24:30), audit D2.
+  const { startTime, endTime } = nightRange(startRaw, endRaw);
 
   const bookingTypeId = String(formData.get("bookingTypeId") ?? "");
   const bookingType = await prisma.bookingType.findFirst({ where: { id: bookingTypeId, venueId } });
@@ -95,19 +100,28 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
     if (!takenByStaffName) return { error: "Enter who took this booking." };
   }
   if (customerEmail && !customerEmail.includes("@")) return { error: "Email doesn't look valid." };
+  const session = await getCurrentStaffSession();
+  if (!session) return { error: "Not signed in." };
+  // A venue login is shared, so the person always says who they are (audit S4).
+  if (sessionNeedsName(session) && !takenByStaffName) return { error: "Enter your name in Taken by." };
+  const actor = takenByStaffName ? actorLabel(session, takenByStaffName) ?? takenByStaffName : session.name;
 
   if (tableIds.length > 0) {
     const validTables = await prisma.table.count({ where: { id: { in: tableIds }, venueId } });
     if (validTables !== tableIds.length) return { error: "One or more selected tables don't belong to this venue." };
 
-    const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds });
-    if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
-      return { error: `Can't book, already booked at this time: ${names.join(", ")}.` };
-    }
   }
 
-  const booking = await prisma.$transaction(async (tx) => {
+  // Table check and write under the venue's lock for that night, so an
+  // online booking can't take the table in between (audit D3).
+  const booking = await withVenueDayLock(venueId, date, async (tx) => {
+    if (tableIds.length > 0) {
+      const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds }, tx);
+      if (conflicts.length > 0) {
+        const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
+        return { error: `Can't book, already booked at this time: ${names.join(", ")}.` };
+      }
+    }
     let bookingRef: string | null = null;
     if (venue.bookingCode) {
       const updated = await tx.venue.update({
@@ -144,12 +158,12 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
     });
   });
 
-  const session = await getCurrentStaffSession();
+  if ("error" in booking) return booking;
   await logBookingEvent({
     bookingId: booking.id,
-    actor: takenByStaffName ?? session?.name ?? "Staff",
+    actor,
     kind: "created",
-    detail: `Booked by staff for ${partySize} at ${startTime}`,
+    detail: `Booked by staff for ${partySize} at ${clock(startTime)}`,
   });
 
   // Fire the branded confirmation to the customer and log it on the

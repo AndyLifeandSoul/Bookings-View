@@ -24,12 +24,10 @@ import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
+import { nightRange } from "@/lib/bookings/night-time";
+import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
 
-/** Who to name in the booking history for this request. */
-async function actorName(): Promise<string> {
-  const session = await getCurrentStaffSession();
-  return session?.name ?? "Staff";
-}
 
 function poundsLabel(pence: number): string {
   return `£${(pence / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -49,20 +47,24 @@ const PAYMENT_PURPOSES: PaymentPurpose[] = ["DEPOSIT", "BALANCE", "FULL"];
  */
 async function requireVenueAccess(
   venueId: string,
-): Promise<{ staffUserId: string } | { error: string }> {
+  /** Pass the form for anything that changes a booking: a venue login must then say who they are (see actor.ts). */
+  formData?: FormData,
+): Promise<{ staffUserId: string; actor: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
   if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { error: "That booking doesn't belong to your venue." };
   }
-  return { staffUserId: session.staffUserId };
+  const actor = formData ? actorLabel(session, formData.get(ACTED_BY_FIELD)) : session.name;
+  if (!actor) return { error: NAME_NEEDED };
+  return { staffUserId: session.staffUserId, actor };
 }
 
 export async function updateBookingDetails(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const before = await prisma.booking.findFirst({
@@ -107,30 +109,30 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
 
   // Date and times are optional fields on the form (older pages don't send them).
   const dateStr = String(formData.get("date") ?? "").trim();
-  const startTime = String(formData.get("startTime") ?? "").trim() || before.startTime;
-  const endTime = String(formData.get("endTime") ?? "").trim() || before.endTime;
-  if (!/^\d{1,2}:\d{2}$/.test(startTime) || !/^\d{1,2}:\d{2}$/.test(endTime)) return { error: "Pick a valid arrival and leaving time." };
+  const startRaw = String(formData.get("startTime") ?? "").trim() || before.startTime;
+  const endRaw = String(formData.get("endTime") ?? "").trim() || before.endTime;
+  if (!/^\d{1,2}:\d{2}$/.test(startRaw) || !/^\d{1,2}:\d{2}$/.test(endRaw)) return { error: "Pick a valid arrival and leaving time." };
+  // 00:30 picked for Friday is Friday night (24:30), not Friday morning (audit D2).
+  const { startTime, endTime } = nightRange(startRaw, endRaw);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? new Date(`${dateStr}T00:00:00.000Z`) : before.date;
   const moved = date.getTime() !== before.date.getTime() || startTime !== before.startTime || endTime !== before.endTime;
 
-  if (moved && before.bookingTables.length > 0 && status !== "CANCELLED") {
-    const conflicts = await findTableConflicts({
-      venueId,
-      date,
-      startTime,
-      endTime,
-      tableIds: before.bookingTables.map((t) => t.tableId),
-      excludeBookingId: id,
-    });
-    if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
-      return { error: `Its table is taken at the new time: ${names.join(", ")}. Change the table first, or pick another time.` };
+  const actor = access.actor;
+  // The table check and the save happen under the venue's lock for that
+  // night, so an online booking can't take the table in between (audit D3).
+  const clash = await withVenueDayLock(venueId, date, async (tx) => {
+    if (moved && before.bookingTables.length > 0 && status !== "CANCELLED") {
+      const conflicts = await findTableConflicts(
+        { venueId, date, startTime, endTime, tableIds: before.bookingTables.map((t) => t.tableId), excludeBookingId: id },
+        tx,
+      );
+      if (conflicts.length > 0) {
+        const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
+        return `Its table is taken at the new time: ${names.join(", ")}. Change the table first, or pick another time.`;
+      }
     }
-  }
-
-  const actor = await actorName();
-  await prisma.booking.update({
-    where: { id },
+    await tx.booking.update({
+      where: { id },
     data: {
       customerName,
       customerEmail,
@@ -146,10 +148,13 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
       endTime,
       ...(status === "CANCELLED" && before.status !== "CANCELLED" ? { cancelledAt: new Date(), cancelledBy: actor } : {}),
     },
+    });
+    return null;
   });
+  if (clash) return { error: clash };
 
   const changes: string[] = [];
-  if (moved) changes.push(`moved to ${date.toISOString().slice(0, 10)} ${startTime} to ${endTime}`);
+  if (moved) changes.push(`moved to ${date.toISOString().slice(0, 10)} ${clock(startTime)} to ${clock(endTime)}`);
   if (partySize !== before.partySize) changes.push(`guests ${before.partySize} to ${partySize}`);
   if (status !== before.status) changes.push(`status ${before.status.toLowerCase().replace("_", " ")} to ${status.toLowerCase().replace("_", " ")}`);
   if (occasion !== before.occasion) changes.push(occasion ? `occasion ${occasionLabel(occasion)}` : "occasion removed");
@@ -169,7 +174,7 @@ export async function refundBookingAction(formData: FormData): Promise<ActionRes
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
@@ -179,7 +184,7 @@ export async function refundBookingAction(formData: FormData): Promise<ActionRes
   if (amountRaw && !(amountPence! > 0)) return { error: "Enter an amount in pounds, or leave it blank to refund everything." };
   const reason = String(formData.get("reason") ?? "").trim() || "Refunded by staff";
 
-  const result = await bookingMoneyAction(id, { action: "refund", actor: await actorName(), amountPence, reason });
+  const result = await bookingMoneyAction(id, { action: "refund", actor: access.actor, amountPence, reason });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   if ("error" in result) return { error: result.error };
 }
@@ -189,11 +194,11 @@ export async function chargeNoShowFeeAction(formData: FormData): Promise<ActionR
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
-  const result = await bookingMoneyAction(id, { action: "charge_no_show", actor: await actorName() });
+  const result = await bookingMoneyAction(id, { action: "charge_no_show", actor: access.actor });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   if ("error" in result) return { error: result.error };
 }
@@ -206,7 +211,7 @@ export async function cancelBookingAction(formData: FormData): Promise<ActionRes
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
   const booking = await prisma.booking.findFirst({
     where: { id, venueId },
@@ -215,7 +220,7 @@ export async function cancelBookingAction(formData: FormData): Promise<ActionRes
   if (!booking) return { error: "Booking not found for this venue." };
   if (booking.status === "CANCELLED") return { error: "This booking is already cancelled." };
 
-  const actor = await actorName();
+  const actor = access.actor;
   const reason = String(formData.get("reason") ?? "").trim() || null;
   const refund = formData.get("refund") === "on";
   const notify = formData.get("notify") === "on";
@@ -275,7 +280,7 @@ export async function updateCustomerNotes(formData: FormData): Promise<ActionRes
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({
@@ -290,6 +295,7 @@ export async function updateCustomerNotes(formData: FormData): Promise<ActionRes
   const notes = String(formData.get("staffNotes") ?? "");
   await setStaffNotes({ identity, name: booking.customerName, seedBookingDate: booking.date, notes });
 
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "notes", detail: "Guest notes updated" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -298,7 +304,7 @@ export async function updateGuestProfile(formData: FormData): Promise<ActionResu
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { customerName: true, customerEmail: true, customerPhone: true, date: true } });
   if (!booking) return { error: "Booking not found for this venue." };
@@ -312,6 +318,7 @@ export async function updateGuestProfile(formData: FormData): Promise<ActionResu
     allergies: String(formData.get("allergies") ?? "").slice(0, 300),
     notes: String(formData.get("staffNotes") ?? "").slice(0, 2000),
   });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "guest", detail: "Guest profile updated" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -319,7 +326,7 @@ export async function reassignTables(formData: FormData): Promise<ActionResult> 
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({
@@ -333,28 +340,26 @@ export async function reassignTables(formData: FormData): Promise<ActionResult> 
     const validTables = await prisma.table.count({ where: { id: { in: tableIds }, venueId } });
     if (validTables !== tableIds.length) return { error: "One or more selected tables don't belong to this venue." };
 
-    const conflicts = await findTableConflicts({
-      venueId,
-      date: booking.date,
-      startTime: booking.startTime,
-      endTime: booking.endTime,
-      tableIds,
-      excludeBookingId: id,
-    });
-    if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
-      return { error: `Can't assign, already booked at this time: ${names.join(", ")}.` };
-    }
   }
 
-  await prisma.$transaction([
-    prisma.bookingTable.deleteMany({ where: { bookingId: id } }),
-    ...(tableIds.length > 0
-      ? [prisma.bookingTable.createMany({ data: tableIds.map((tableId) => ({ bookingId: id, tableId })) })]
-      : []),
-  ]);
+  const clash = await withVenueDayLock(venueId, booking.date, async (tx) => {
+    if (tableIds.length > 0) {
+      const conflicts = await findTableConflicts(
+        { venueId, date: booking.date, startTime: booking.startTime, endTime: booking.endTime, tableIds, excludeBookingId: id },
+        tx,
+      );
+      if (conflicts.length > 0) {
+        const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
+        return `Can't assign, already booked at this time: ${names.join(", ")}.`;
+      }
+    }
+    await tx.bookingTable.deleteMany({ where: { bookingId: id } });
+    if (tableIds.length > 0) await tx.bookingTable.createMany({ data: tableIds.map((tableId) => ({ bookingId: id, tableId })) });
+    return null;
+  });
+  if (clash) return { error: clash };
   const labels = tableIds.length > 0 ? (await prisma.table.findMany({ where: { id: { in: tableIds } }, select: { label: true } })).map((t) => t.label) : [];
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "tables", detail: labels.length > 0 ? `Tables set to ${labels.join(" + ")}` : "Tables cleared" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "tables", detail: labels.length > 0 ? `Tables set to ${labels.join(" + ")}` : "Tables cleared" });
 
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
@@ -372,7 +377,7 @@ export async function sendReply(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const body = String(formData.get("body") ?? "").trim();
@@ -406,7 +411,7 @@ export async function sendReply(formData: FormData): Promise<ActionResult> {
       staffUserId: session?.staffUserId,
     },
   });
-  await logBookingEvent({ bookingId: id, actor: session?.name ?? "Staff", kind: "message", detail: "Replied to the guest by email" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "message", detail: "Replied to the guest by email" });
 
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   if (sendError) return { error: sendError };
@@ -438,14 +443,14 @@ export async function checkInBooking(formData: FormData): Promise<ActionResult> 
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
 
   await prisma.booking.update({ where: { id }, data: { checkedInAt: new Date() } });
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "checked_in", detail: "Checked in" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "checked_in", detail: "Checked in" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
 }
@@ -460,7 +465,7 @@ export async function checkOutBooking(formData: FormData): Promise<ActionResult>
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
@@ -473,7 +478,7 @@ export async function checkOutBooking(formData: FormData): Promise<ActionResult>
   // as finished everywhere status is shown (list view, All Bookings), not
   // just on the diary via checkedOutAt.
   await prisma.booking.update({ where: { id }, data: { checkedOutAt: new Date(), status: "COMPLETED" } });
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "checked_out", detail: "Checked out, table freed" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "checked_out", detail: "Checked out, table freed" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
   revalidatePath(`/staff/${venueSlug}/list`);
@@ -492,14 +497,14 @@ export async function undoCheckOut(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
 
   await prisma.booking.update({ where: { id }, data: { checkedOutAt: null, status: "CONFIRMED" } });
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "checked_out_undo", detail: "Check-out undone" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "checked_out_undo", detail: "Check-out undone" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
   revalidatePath(`/staff/${venueSlug}/list`);
@@ -526,7 +531,7 @@ export async function requestPreOrder(formData: FormData): Promise<ActionResult>
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({
@@ -558,6 +563,7 @@ export async function requestPreOrder(formData: FormData): Promise<ActionResult>
     prisma.preOrderInvite.create({ data: { bookingId: id, menuId, categoryIds, token } }),
   ]);
 
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "pre_order", detail: "Pre-order requested from the guest" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -566,13 +572,14 @@ export async function cancelPreOrderInvite(formData: FormData): Promise<ActionRe
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
 
   await prisma.preOrderInvite.deleteMany({ where: { bookingId: id, submittedAt: null } });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "pre_order", detail: "Pre-order request withdrawn" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -594,7 +601,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({
@@ -708,6 +715,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
     return { error: `Could not create the payment request: ${err instanceof Error ? err.message : String(err)}` };
   }
 
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "payment", detail: `Payment of ${poundsLabel(amountInPence)} requested` });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -752,7 +760,7 @@ export async function addPreOrderItems(formData: FormData): Promise<ActionResult
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({
@@ -888,6 +896,7 @@ export async function addPreOrderItems(formData: FormData): Promise<ActionResult
     };
   }
 
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "pre_order", detail: "Pre-order items added" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
@@ -903,14 +912,14 @@ export async function markNoShow(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { id: true } });
   if (!booking) return { error: "Booking not found for this venue." };
 
   await prisma.booking.update({ where: { id }, data: { status: "NO_SHOW" } });
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "no_show", detail: "Marked as a no-show" });
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "no_show", detail: "Marked as a no-show" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
   revalidatePath(`/staff/${venueSlug}/list`);
@@ -936,7 +945,7 @@ export async function shiftBookingRunningLate(formData: FormData): Promise<Actio
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const access = await requireVenueAccess(venueId);
+  const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
 
   const minutesRaw = Number(formData.get("minutes"));
@@ -964,23 +973,22 @@ export async function shiftBookingRunningLate(formData: FormData): Promise<Actio
   const newEndTime = formatMinutes(toMinutes(booking.endTime) + minutesRaw);
 
   const tableIds = booking.bookingTables.map((bt) => bt.tableId);
-  if (tableIds.length > 0) {
-    const conflicts = await findTableConflicts({
-      venueId,
-      date: booking.date,
-      startTime: newStartTime,
-      endTime: newEndTime,
-      tableIds,
-      excludeBookingId: id,
-    });
-    if (conflicts.length > 0) {
-      const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
-      return { error: `Can't push back ${minutesRaw} minutes, already booked at that time: ${names.join(", ")}.` };
+  const clash = await withVenueDayLock(venueId, booking.date, async (tx) => {
+    if (tableIds.length > 0) {
+      const conflicts = await findTableConflicts(
+        { venueId, date: booking.date, startTime: newStartTime, endTime: newEndTime, tableIds, excludeBookingId: id },
+        tx,
+      );
+      if (conflicts.length > 0) {
+        const names = [...new Set(conflicts.map((c) => `${c.tableLabel} (${c.customerName}, ${clock(c.startTime)}-${clock(c.endTime)})`))];
+        return `Can't push back ${minutesRaw} minutes, already booked at that time: ${names.join(", ")}.`;
+      }
     }
-  }
-
-  await prisma.booking.update({ where: { id }, data: { startTime: newStartTime, endTime: newEndTime } });
-  await logBookingEvent({ bookingId: id, actor: await actorName(), kind: "running_late", detail: `Running late: moved to ${newStartTime} to ${newEndTime}` });
+    await tx.booking.update({ where: { id }, data: { startTime: newStartTime, endTime: newEndTime } });
+    return null;
+  });
+  if (clash) return { error: clash };
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "running_late", detail: `Running late: moved to ${clock(newStartTime)} to ${clock(newEndTime)}` });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
   revalidatePath(`/staff/${venueSlug}/list`);

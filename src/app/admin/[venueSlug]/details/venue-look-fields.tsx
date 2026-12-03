@@ -5,7 +5,7 @@ import { DEFAULT_FRAMING, headerImageStyle, headerOverlayStyle, type HeaderFrami
 import { HeaderFramingFields } from "./header-framing";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
-const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml";
+const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
 
 /** Black or white, whichever reads better on the brand colour (same rule the booking page uses). */

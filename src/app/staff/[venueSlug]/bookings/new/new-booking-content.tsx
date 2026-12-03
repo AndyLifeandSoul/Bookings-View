@@ -59,7 +59,7 @@ export async function NewBookingBody({
           bookingTypes={bookingTypes.map((t) => ({ id: t.id, name: t.name, minDurationMinutes: t.minDurationMinutes }))}
           tables={tables.map((t) => ({ id: t.id, label: t.label, minCovers: t.minCovers, maxCovers: t.maxCovers, areaId: t.areaId }))}
           areas={areas}
-          staffName={session.name}
+          staffName={session.role === "STAFF" ? "" : session.name}
         />
       </Card>
     </>

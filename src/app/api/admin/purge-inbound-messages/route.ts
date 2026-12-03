@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { secretOk } from "@/lib/secret-check";
 import { prisma } from "@/lib/db/client";
 
 /**
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "CRON_SECRET isn't set." }, { status: 503 });
   }
   const provided = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (provided !== expected) {
+  if (!(await secretOk(request, provided, expected))) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 

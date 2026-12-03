@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+import { SESSION_COOKIE_NAME, loadLiveSession } from "@/lib/auth/session";
 
 /**
  * This whole app is the staff/admin surface — unlike lifeandsoul-bookings
@@ -34,9 +34,16 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/")) {
     return NextResponse.next();
   }
+  // Forgot-password pages are for people who can't sign in.
+  if (pathname === "/forgot-password" || pathname.startsWith("/reset-password")) {
+    return NextResponse.next();
+  }
 
+  // The login is checked against the database on every request (audit H3):
+  // a switched-off login, or a session from before a password change, is
+  // signed out at once instead of lasting out its 14 days.
   const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const session = token ? await verifySessionToken(token) : null;
+  const session = token ? await loadLiveSession(token) : null;
 
   if (pathname === "/login") {
     // "/" is the role-aware landing resolver (see src/app/page.tsx) —
@@ -49,7 +56,19 @@ export async function proxy(request: NextRequest) {
   if (!session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    const response = NextResponse.redirect(loginUrl);
+    if (token) response.cookies.delete(SESSION_COOKIE_NAME);
+    return response;
+  }
+
+  // Owners and managers set up two-step sign-in before anything else
+  // (audit H8). The security page itself (and its server actions, which
+  // post to the same path) stays reachable so they can.
+  if (session.needsTwoStep && pathname !== "/account/security") {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Set up two-step sign-in first." }, { status: 403 });
+    }
+    return NextResponse.redirect(new URL("/account/security?required=1", request.url));
   }
 
   // Admin covers venue/booking-type/hours/menu configuration — deliberately

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { csvCell } from "@/lib/csv";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { getCustomers } from "@/lib/admin/get-customers";
 
@@ -39,6 +40,5 @@ export async function GET(request: NextRequest) {
 }
 
 function csvEscape(value: string): string {
-  if (/[",\r\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
-  return value;
+  return csvCell(value);
 }

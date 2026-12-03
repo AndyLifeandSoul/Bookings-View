@@ -1,10 +1,11 @@
 "use server";
 
-import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { hashPassword } from "@/lib/auth/password";
+import { friendlyPassword } from "@/lib/auth/friendly-password";
+import { clearFailures } from "@/lib/auth/login-guard";
 import type { ActionResult } from "@/components/action-form";
 import type { StaffRole } from "@/generated/prisma";
 
@@ -24,7 +25,7 @@ async function requireOwnerSession() {
 }
 
 function generatePassword(): string {
-  return crypto.randomBytes(18).toString("base64url");
+  return friendlyPassword();
 }
 
 // Not `interface CreateStaffResult extends ActionResult` — ActionResult is
@@ -91,13 +92,14 @@ export async function resetStaffPassword(formData: FormData): Promise<CreateStaf
   if ("error" in access) return access;
 
   const id = String(formData.get("id") ?? "");
-  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true } });
+  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, email: true } });
   if (!staffUser) return { error: "Account not found." };
 
   const plaintextPassword = generatePassword();
   const passwordHash = await hashPassword(plaintextPassword);
-  // A new password also lifts any lockout from wrong attempts.
-  await prisma.staffUser.update({ where: { id }, data: { passwordHash, failedLoginCount: 0, lockedUntil: null } });
+  // A new password signs that login out everywhere and lifts any lockout.
+  await prisma.staffUser.update({ where: { id }, data: { passwordHash, sessionsValidAfter: new Date() } });
+  await clearFailures(staffUser);
 
   return { generatedPassword: plaintextPassword };
 }
@@ -125,7 +127,8 @@ export async function unlockStaff(formData: FormData): Promise<ActionResult> {
   const access = await requireOwnerSession();
   if ("error" in access) return access;
   const id = String(formData.get("id") ?? "");
-  await prisma.staffUser.updateMany({ where: { id }, data: { failedLoginCount: 0, lockedUntil: null } });
+  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, email: true } });
+  if (staffUser) await clearFailures(staffUser);
   revalidatePath("/admin/staff");
 }
 

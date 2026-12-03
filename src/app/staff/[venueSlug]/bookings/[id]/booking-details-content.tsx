@@ -257,7 +257,7 @@ export async function BookingDetailsBody({
                 Checked out {booking.checkedOutAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: venue.timezone })},
                 table is free
               </span>
-              <ActionForm action={undoCheckOut}>
+              <ActionForm needsName action={undoCheckOut}>
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -270,7 +270,7 @@ export async function BookingDetailsBody({
                 <LogIn className="h-3.5 w-3.5" strokeWidth={2.25} />
                 Checked in {booking.checkedInAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: venue.timezone })}
               </span>
-              <ActionForm action={checkOutBooking}>
+              <ActionForm needsName action={checkOutBooking}>
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -282,7 +282,7 @@ export async function BookingDetailsBody({
               </ActionForm>
             </>
           ) : (
-            <ActionForm action={checkInBooking}>
+            <ActionForm needsName action={checkInBooking}>
               <input type="hidden" name="id" value={booking.id} />
               <input type="hidden" name="venueId" value={venue.id} />
               <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -307,7 +307,7 @@ export async function BookingDetailsBody({
               Running late
             </span>
             {[5, 10, 15].map((minutes) => (
-              <ActionForm key={minutes} action={shiftBookingRunningLate}>
+              <ActionForm needsName key={minutes} action={shiftBookingRunningLate}>
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -316,7 +316,7 @@ export async function BookingDetailsBody({
               </ActionForm>
             ))}
             <span className="mx-1 h-5 w-px bg-zinc-200" />
-            <ActionForm action={markNoShow}>
+            <ActionForm needsName action={markNoShow}>
               <input type="hidden" name="id" value={booking.id} />
               <input type="hidden" name="venueId" value={venue.id} />
               <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -343,7 +343,7 @@ export async function BookingDetailsBody({
           <section>
             <h2 className="text-base font-semibold tracking-tight text-zinc-900">Details</h2>
             <Card className="mt-3 flex flex-col gap-5">
-              <ActionForm key={booking.updatedAt.getTime()} action={updateBookingDetails} className="flex flex-col gap-4">
+              <ActionForm needsName key={booking.updatedAt.getTime()} action={updateBookingDetails} className="flex flex-col gap-4">
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -385,11 +385,11 @@ export async function BookingDetailsBody({
                   <div className="flex flex-wrap gap-4">
                     <div className="flex flex-col gap-1">
                       <span className="text-sm font-medium text-zinc-700">Arrives</span>
-                      <TimeSelect name="startTime" defaultValue={booking.startTime} label="Arrival time" />
+                      <TimeSelect night name="startTime" defaultValue={booking.startTime} label="Arrival time" />
                     </div>
                     <div className="flex flex-col gap-1">
                       <span className="text-sm font-medium text-zinc-700">Leaves</span>
-                      <TimeSelect name="endTime" defaultValue={booking.endTime} label="Leaving time" />
+                      <TimeSelect night name="endTime" defaultValue={booking.endTime} label="Leaving time" />
                     </div>
                   </div>
                   <label className="flex flex-col gap-1">
@@ -471,7 +471,7 @@ export async function BookingDetailsBody({
                       {assignedTableLabels.length > 0 ? assignedTableLabels.join(", ") : "No tables assigned yet."}
                       <span className="ml-1.5 text-xs text-[var(--accent)]">Change</span>
                     </summary>
-                    <ActionForm
+                    <ActionForm needsName
                       key={[...assignedTableIds].sort().join(",")}
                       action={reassignTables}
                       className="mt-3 flex flex-col gap-4"
@@ -581,7 +581,7 @@ export async function BookingDetailsBody({
                     <summary className="cursor-pointer text-sm font-medium text-zinc-700">
                       Add more items (e.g. an extra guest)
                     </summary>
-                    <ActionForm action={addPreOrderItems} className="mt-3 flex flex-col gap-3">
+                    <ActionForm needsName action={addPreOrderItems} className="mt-3 flex flex-col gap-3">
                       <input type="hidden" name="id" value={booking.id} />
                       <input type="hidden" name="venueId" value={venue.id} />
                       <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -666,7 +666,7 @@ export async function BookingDetailsBody({
                   />
                   <CopyLinkButton link={buildPreOrderLink(booking.preOrderInvite.token)} />
                 </div>
-                <ActionForm action={cancelPreOrderInvite}>
+                <ActionForm needsName action={cancelPreOrderInvite}>
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -679,7 +679,7 @@ export async function BookingDetailsBody({
               </Card>
             ) : (
               <Card className="mt-3">
-                <ActionForm action={requestPreOrder} className="flex flex-col gap-4">
+                <ActionForm needsName action={requestPreOrder} className="flex flex-col gap-4">
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -779,7 +779,7 @@ export async function BookingDetailsBody({
 
             {refundable > 0 && (
               <Card className="mt-3">
-                <ActionForm action={refundBookingAction} className="flex flex-col gap-3">
+                <ActionForm needsName action={refundBookingAction} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -804,7 +804,7 @@ export async function BookingDetailsBody({
                 <p className="text-sm text-zinc-700">
                   Card saved as a guarantee. Charge the £{((booking.cardHoldAmountPence ?? 0) / 100).toFixed(2)} fee if they didn&apos;t show or cancelled late. This can only be done once.
                 </p>
-                <ActionForm action={chargeNoShowFeeAction}>
+                <ActionForm needsName action={chargeNoShowFeeAction}>
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -815,7 +815,7 @@ export async function BookingDetailsBody({
 
             <Card className="mt-3">
               {paymentAccount ? (
-                <ActionForm action={requestPayment} className="flex flex-col gap-4">
+                <ActionForm needsName action={requestPayment} className="flex flex-col gap-4">
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -873,7 +873,7 @@ export async function BookingDetailsBody({
                 Cancel booking
               </h2>
               <Card className="mt-3">
-                <ActionForm action={cancelBookingAction} className="flex flex-col gap-3">
+                <ActionForm needsName action={cancelBookingAction} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={booking.id} />
                   <input type="hidden" name="venueId" value={venue.id} />
                   <input type="hidden" name="venueSlug" value={venue.slug} />
@@ -951,7 +951,7 @@ export async function BookingDetailsBody({
             )}
 
             <Card className="mt-3">
-              <ActionForm action={sendReply} className="flex flex-col gap-3">
+              <ActionForm needsName action={sendReply} className="flex flex-col gap-3">
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />

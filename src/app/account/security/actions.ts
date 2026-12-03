@@ -4,7 +4,10 @@ import { SignJWT, jwtVerify } from "jose";
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
-import { getCurrentStaffSession } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { createSessionToken, getCurrentStaffSession, sessionCookieOptions } from "@/lib/auth/session";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { passwordProblem } from "@/lib/auth/password-rules";
 import { decryptSecret, derivedKey, encryptSecret, generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 
 export type SetupStart = { error: string } | { secret: string; qrSvg: string; setupToken: string };
@@ -55,6 +58,7 @@ export async function confirmTotpSetup(setupToken: string, code: string): Promis
 export async function disableTotp(code: string): Promise<SimpleResult> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Sign in again." };
+  if (session.role !== "STAFF") return { error: "Owner and manager logins must keep two-step sign-in on. To move it to a new phone, switch it off from Staff on another owner's login." };
   const user = await prisma.staffUser.findUnique({ where: { id: session.staffUserId }, select: { totpSecretEnc: true, totpLastStep: true } });
   if (!user?.totpSecretEnc) return { ok: true };
   const secret = decryptSecret(user.totpSecretEnc);
@@ -65,5 +69,39 @@ export async function disableTotp(code: string): Promise<SimpleResult> {
     data: { totpSecretEnc: null, totpEnabledAt: null, totpLastStep: null },
   });
   revalidatePath("/account/security");
+  return { ok: true };
+}
+
+/**
+ * Changing your own password (audit S5). Needs the current one. Every
+ * other device signed in to this login is signed out; this one stays in.
+ */
+export async function changeOwnPassword(input: { current: string; next: string; confirm: string }): Promise<SimpleResult> {
+  const session = await getCurrentStaffSession();
+  if (!session) return { error: "Sign in again." };
+  const problem = passwordProblem(input.next, session.email);
+  if (problem) return { error: problem };
+  if (input.next !== input.confirm) return { error: "The two new passwords don't match." };
+  const user = await prisma.staffUser.findUnique({ where: { id: session.staffUserId }, select: { passwordHash: true } });
+  if (!user || !(await verifyPassword(input.current, user.passwordHash))) return { error: "Your current password isn't right." };
+
+  const now = new Date();
+  await prisma.staffUser.update({
+    where: { id: session.staffUserId },
+    data: { passwordHash: await hashPassword(input.next), sessionsValidAfter: now },
+  });
+  // A fresh session for this device. Sessions are compared by whole second,
+  // so one signed now is still accepted (see loadLiveSession).
+  const token = await createSessionToken({
+    staffUserId: session.staffUserId,
+    venueId: session.venueId,
+    venueSlug: session.venueSlug,
+    venueName: session.venueName,
+    role: session.role,
+    name: session.name,
+    email: session.email,
+  });
+  const { name: cookieName, ...options } = sessionCookieOptions();
+  (await cookies()).set(cookieName, token, options);
   return { ok: true };
 }

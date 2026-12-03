@@ -12,7 +12,8 @@ import { decryptSecret, verifyTotp } from "@/lib/auth/totp";
 export async function POST(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as { challenge?: string; code?: string };
   if (!body.challenge || !body.code) return NextResponse.json({ error: "Enter the 6-digit code from your app." }, { status: 400 });
-  if (ipBlocked(clientIp(request))) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
+  const ip = clientIp(request);
+  if (await ipBlocked(ip)) return NextResponse.json({ error: TOO_MANY }, { status: 429 });
 
   const staffUserId = await readCodeChallenge(body.challenge);
   if (!staffUserId) return NextResponse.json({ error: "That took too long. Sign in again.", restart: true }, { status: 401 });
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     include: { venue: { select: { id: true, slug: true, name: true } } },
   });
   if (!staffUser || !staffUser.active) return NextResponse.json({ error: "Sign in again.", restart: true }, { status: 401 });
-  if (isLocked(staffUser)) return NextResponse.json({ error: TOO_MANY, restart: true }, { status: 429 });
+  if (await isLocked(staffUser.email, ip, staffUser)) return NextResponse.json({ error: TOO_MANY, restart: true }, { status: 429 });
 
   // Two-step sign-in switched off since step one: the password was already right.
   if (!staffUser.totpEnabledAt || !staffUser.totpSecretEnc) return issueSession(staffUser);
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
 
   const step = verifyTotp(secret, body.code, staffUser.totpLastStep);
   if (step == null) {
-    await recordFailure(staffUser);
+    await recordFailure(staffUser.email, ip, staffUser);
     return NextResponse.json({ error: "That code didn't work. Check your app and try again." }, { status: 401 });
   }
 

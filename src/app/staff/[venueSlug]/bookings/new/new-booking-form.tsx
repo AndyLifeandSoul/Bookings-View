@@ -439,7 +439,7 @@ export function NewBookingForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-zinc-700">Taken by</span>
-            <input type="text" value={takenByStaffName} onChange={(e) => setTakenByStaffName(e.target.value)} className={input} />
+            <input type="text" value={takenByStaffName} onChange={(e) => setTakenByStaffName(e.target.value)} placeholder="Your name" className={input} />
           </label>
           <label className={`flex items-center gap-2 self-end pb-2 text-sm ${hasEmail ? "text-zinc-700" : "text-zinc-400"}`}>
             <input

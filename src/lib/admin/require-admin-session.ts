@@ -17,5 +17,6 @@ export async function requireAdminSession(): Promise<StaffSessionClaims> {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login");
   if (session.role === "STAFF") redirect("/staff");
+  if (session.needsTwoStep) redirect("/account/security?required=1");
   return session;
 }

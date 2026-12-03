@@ -35,6 +35,7 @@ export async function requireStaffVenue(
 ): Promise<{ session: StaffSessionClaims; venue: StaffVenue }> {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login");
+  if (session.needsTwoStep) redirect("/account/security?required=1");
 
   const venue = await prisma.venue.findUnique({
     where: { slug: venueSlug },

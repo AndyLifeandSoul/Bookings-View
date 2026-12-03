@@ -2,6 +2,7 @@
 
 import { createContext, startTransition, useActionState, useContext, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useStaffName } from "@/components/staff-name";
 
 export type ActionResult = { error?: string } | void;
 
@@ -55,14 +56,18 @@ export function ActionForm({
   children,
   encType,
   resetOnSuccess = true,
+  needsName = false,
 }: {
   action: (formData: FormData) => Promise<ActionResult>;
   className?: string;
   children: React.ReactNode;
   encType?: string;
   resetOnSuccess?: boolean;
+  /** A change to a guest's booking: on a shared venue login, ask who is making it first (see staff-name.tsx). */
+  needsName?: boolean;
 }) {
   const router = useRouter();
+  const staffName = useStaffName();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult, FormData>(
     async (_prevState, formData) => {
@@ -84,10 +89,15 @@ export function ActionForm({
     <form
       ref={formRef}
       action={formAction}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
         const fd = new FormData(e.currentTarget, submitter);
+        if (needsName && staffName.required) {
+          const name = await staffName.ask();
+          if (!name) return;
+          fd.set("actedBy", name);
+        }
         startTransition(() => formAction(fd));
       }}
       className={className}

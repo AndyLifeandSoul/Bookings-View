@@ -16,13 +16,16 @@ import { resolveVenueLogoUrl } from "@/lib/venues/logo";
 import { ENQUIRY_STAGES } from "@/lib/bookings/enquiry-stages";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
 
 
-async function access(venueId: string): Promise<{ name: string } | { error: string }> {
+/** `name` is the history label: a venue login must say who they are (audit S4, see actor.ts). */
+async function access(venueId: string, formData: FormData): Promise<{ name: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
   if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) return { error: "That enquiry doesn't belong to your venue." };
-  return { name: session.name };
+  const name = actorLabel(session, formData.get(ACTED_BY_FIELD));
+  return name ? { name } : { error: NAME_NEEDED };
 }
 
 function revalidate(venueSlug: string, id: string) {
@@ -35,7 +38,7 @@ export async function updateEnquiryPipeline(formData: FormData): Promise<ActionR
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const who = await access(venueId);
+  const who = await access(venueId, formData);
   if ("error" in who) return who;
   const before = await prisma.booking.findFirst({ where: { id, venueId }, select: { enquiryStage: true, assignedToId: true, followUpDate: true } });
   if (!before) return { error: "Enquiry not found." };
@@ -68,7 +71,7 @@ export async function setEnquiryStage(formData: FormData): Promise<ActionResult>
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
   const stage = String(formData.get("stage") ?? "");
-  const who = await access(venueId);
+  const who = await access(venueId, formData);
   if ("error" in who) return who;
   if (!ENQUIRY_STAGES.some((s) => s.key === stage)) return { error: "Unknown stage." };
   const updated = await prisma.booking.updateMany({ where: { id, venueId, status: "ENQUIRY" }, data: { enquiryStage: stage } });
@@ -82,7 +85,7 @@ export async function confirmEnquiry(formData: FormData): Promise<ActionResult> 
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const who = await access(venueId);
+  const who = await access(venueId, formData);
   if ("error" in who) return who;
   const booking = await prisma.booking.findFirst({
     where: { id, venueId, status: "ENQUIRY" },
@@ -125,7 +128,7 @@ export async function markEnquiryLost(formData: FormData): Promise<ActionResult>
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const who = await access(venueId);
+  const who = await access(venueId, formData);
   if ("error" in who) return who;
   const reason = String(formData.get("lostReason") ?? "").trim() || "No reason given";
   const updated = await prisma.booking.updateMany({
@@ -148,7 +151,7 @@ export async function sendProposal(formData: FormData): Promise<ActionResult> {
   const id = String(formData.get("id") ?? "");
   const venueId = String(formData.get("venueId") ?? "");
   const venueSlug = String(formData.get("venueSlug") ?? "");
-  const who = await access(venueId);
+  const who = await access(venueId, formData);
   if ("error" in who) return who;
 
   const booking = await prisma.booking.findFirst({

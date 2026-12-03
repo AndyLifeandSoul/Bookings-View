@@ -1449,6 +1449,11 @@ model StaffUser {
   totpEnabledAt DateTime?
   totpLastStep  Int?
 
+  /// Sessions signed before this moment are refused (set when the password
+  /// changes, so other signed-in devices are signed out). Null = no cut-off.
+  sessionsValidAfter DateTime?
+  passwordResets     StaffPasswordReset[]
+
   sentMessages Message[]
   assignedBookings Booking[] @relation("BookingAssignee")
 }
@@ -1806,4 +1811,29 @@ model StaffUserVenue {
   venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
   @@id([staffUserId, venueId])
+}
+
+/// A forgot-password link for a staff login. Only a SHA-256 hash of the
+/// token is stored; the link itself is in the email. One use, 1 hour.
+model StaffPasswordReset {
+  id          String    @id @default(cuid())
+  staffUserId String
+  staffUser   StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([staffUserId])
+}
+
+/// Rate limit counters, shared by every instance of both apps and kept
+/// across deploys. key = limit name, caller and window number. Expired rows
+/// are swept by the apps as they go.
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { sniffImageType } from "@/lib/images/sniff";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
@@ -64,14 +65,15 @@ export async function updateVenueDetails(formData: FormData): Promise<ActionResu
   let logoData: { logoImage?: Uint8Array<ArrayBuffer> | null; logoImageType?: string | null } = {};
   if (hasUpload) {
     const file = logoEntry as File;
-    const allowed = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
-    if (!allowed.includes(file.type)) {
-      return { error: "Logo must be a PNG, JPG, WEBP, GIF or SVG image." };
-    }
     if (file.size > 2 * 1024 * 1024) {
       return { error: "Logo image must be 2MB or smaller." };
     }
-    logoData = { logoImage: new Uint8Array(await file.arrayBuffer()), logoImageType: file.type };
+    // Type read from the file itself, not the browser's label (audit H5).
+    // SVG isn't accepted: it can carry script that would run on the guest site.
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImageType(bytes);
+    if (!type) return { error: "Logo must be a PNG, JPG, WEBP or GIF image. SVG files aren't accepted; export it as a PNG." };
+    logoData = { logoImage: bytes, logoImageType: type };
   } else if (removeLogo) {
     logoData = { logoImage: null, logoImageType: null };
   }
@@ -83,11 +85,11 @@ export async function updateVenueDetails(formData: FormData): Promise<ActionResu
   let headerData: { headerImage?: Uint8Array<ArrayBuffer> | null; headerImageType?: string | null } = {};
   if (hasHeader) {
     const file = headerEntry as File;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      return { error: "The header photo must be a JPG, PNG or WEBP image." };
-    }
     if (file.size > 5 * 1024 * 1024) return { error: "The header photo must be 5MB or smaller." };
-    headerData = { headerImage: new Uint8Array(await file.arrayBuffer()), headerImageType: file.type };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImageType(bytes);
+    if (type !== "image/png" && type !== "image/jpeg" && type !== "image/webp") return { error: "The header photo must be a JPG, PNG or WEBP image." };
+    headerData = { headerImage: bytes, headerImageType: type };
   } else if (removeHeader) {
     headerData = { headerImage: null, headerImageType: null };
   }

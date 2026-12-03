@@ -56,7 +56,7 @@ export default async function NewEnquiryPage({
           </label>
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium text-zinc-700">Time</span>
-            <TimeSelect name="startTime" defaultValue="19:00" label="Enquiry time" />
+            <TimeSelect night name="startTime" defaultValue="19:00" label="Enquiry time" />
           </div>
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-zinc-700">Party size</span>
@@ -82,7 +82,7 @@ export default async function NewEnquiryPage({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-zinc-700">Taken by</span>
-          <input type="text" name="takenByStaffName" required defaultValue={session.name} className="rounded-md border border-zinc-300 px-3 py-2" />
+          <input type="text" name="takenByStaffName" required defaultValue={session.role === "STAFF" ? "" : session.name} placeholder="Your name" className="rounded-md border border-zinc-300 px-3 py-2" />
         </label>
 
         <div className="grid gap-4 sm:grid-cols-2">

@@ -3,6 +3,15 @@
 import { useState } from "react";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+/**
+ * A night's hours for booking times: 06 to 23, then 00 to 05 after
+ * midnight, which submit as 24 to 29 so the booking stays on the evening it
+ * belongs to (audit D2). The label is always the clock hour.
+ */
+const NIGHT_HOURS = [...Array.from({ length: 18 }, (_, i) => i + 6), ...Array.from({ length: 6 }, (_, i) => i + 24)].map((h) => ({
+  value: String(h).padStart(2, "0"),
+  label: String(h % 24).padStart(2, "0") + (h >= 24 ? " (after midnight)" : ""),
+}));
 
 /**
  * Hour and minute dropdowns that submit one "HH:mm" value under `name` via a
@@ -28,6 +37,7 @@ export function TimeSelect({
   disabled = false,
   label,
   minuteStep = 5,
+  night = false,
 }: {
   name?: string;
   value?: string;
@@ -37,11 +47,15 @@ export function TimeSelect({
   /** Read out to screen readers, e.g. "Saturday first arrival". */
   label: string;
   minuteStep?: number;
+  /** Booking times: hours after midnight belong to the same night (see NIGHT_HOURS). */
+  night?: boolean;
 }) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const current = value ?? inner;
   const [rawHour = "", rawMinute = "00"] = current ? current.split(":") : [];
-  const hour = rawHour ? rawHour.padStart(2, "0") : "";
+  let hour = rawHour ? rawHour.padStart(2, "0") : "";
+  // An early-hours value saved the old way (00:30) is shown as that night's 00:30.
+  if (night && hour && Number(hour) < 6) hour = String(Number(hour) + 24);
   const minute = rawMinute.padStart(2, "0");
 
   const minutes: string[] = [];
@@ -69,11 +83,17 @@ export function TimeSelect({
         className={selectClass}
       >
         <option value="">--</option>
-        {HOURS.map((h) => (
-          <option key={h} value={h}>
-            {h}
-          </option>
-        ))}
+        {night
+          ? NIGHT_HOURS.map((h) => (
+              <option key={h.value} value={h.value}>
+                {h.label}
+              </option>
+            ))
+          : HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h}
+              </option>
+            ))}
       </select>
       <span className="text-zinc-400" aria-hidden="true">
         :

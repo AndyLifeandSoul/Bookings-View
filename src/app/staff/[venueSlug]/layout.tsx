@@ -5,6 +5,7 @@ import { getUnreadMessageCount } from "@/lib/staff/get-unread-message-count";
 import { getPendingEnquiryCount } from "@/lib/staff/get-pending-enquiry-count";
 import { TopBar } from "@/components/top-bar";
 import { VenueSwitcher } from "@/components/venue-switcher";
+import { StaffNameProvider } from "@/components/staff-name";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function StaffVenueLayout({
   ]);
 
   return (
-    <>
+    <StaffNameProvider required={session.role === "STAFF"} venueLabel={session.name}>
       <TopBar
         navItems={[
           { href: `/staff/${venue.slug}/diary`, label: "Diary", fallback: true, icon: "calendar" },
@@ -77,6 +78,6 @@ export default async function StaffVenueLayout({
       />
       <div className="flex-1">{children}</div>
       {modal}
-    </>
+    </StaffNameProvider>
   );
 }

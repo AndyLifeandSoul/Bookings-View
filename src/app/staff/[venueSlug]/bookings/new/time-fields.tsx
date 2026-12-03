@@ -50,11 +50,11 @@ export function TimeFields({
       </label>
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-zinc-700">Arrives</span>
-        <TimeSelect value={startTime} onChange={onStartTimeChange} label="Arrival time" />
+        <TimeSelect night value={startTime} onChange={onStartTimeChange} label="Arrival time" />
       </div>
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium text-zinc-700">Leaves</span>
-        <TimeSelect value={endTime} onChange={onEndTimeChange} label="Leaving time" />
+        <TimeSelect night value={endTime} onChange={onEndTimeChange} label="Leaving time" />
       </div>
     </>
   );
@@ -64,7 +64,8 @@ export function computeEndTime(startTime: string, durationMinutes: number | unde
   const match = /^(\d{1,2}):(\d{2})$/.exec(startTime);
   if (!match || durationMinutes == null) return startTime;
   const startMinutes = Number(match[1]) * 60 + Number(match[2]);
-  const endMinutes = (startMinutes + durationMinutes) % (24 * 60);
+  // Kept past midnight (25:00), the way bookings are stored (audit D2).
+  const endMinutes = startMinutes + durationMinutes;
   const h = Math.floor(endMinutes / 60);
   const m = endMinutes % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;

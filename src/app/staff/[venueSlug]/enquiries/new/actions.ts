@@ -1,5 +1,10 @@
 "use server";
 
+import { clock } from "@/lib/time/clock";
+import { nightTime } from "@/lib/bookings/night-time";
+import { formatMinutes, toMinutes } from "@/lib/bookings/time";
+import { actorLabel } from "@/lib/staff/actor";
+
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
@@ -46,8 +51,9 @@ export async function createManualEnquiry(formData: FormData): Promise<ActionRes
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return { error: "A valid date is required." };
   const date = new Date(`${dateStr}T00:00:00.000Z`);
 
-  const startTime = String(formData.get("startTime") ?? "").trim();
-  if (!/^\d{1,2}:\d{2}$/.test(startTime)) return { error: "A valid time is required." };
+  const startRaw = String(formData.get("startTime") ?? "").trim();
+  if (!/^\d{1,2}:\d{2}$/.test(startRaw)) return { error: "A valid time is required." };
+  const startTime = nightTime(startRaw);
 
   const bookingTypeId = String(formData.get("bookingTypeId") ?? "");
   const bookingType = await prisma.bookingType.findFirst({ where: { id: bookingTypeId, venueId } });
@@ -78,9 +84,8 @@ export async function createManualEnquiry(formData: FormData): Promise<ActionRes
   // minimum duration, same starting assumption generateAvailableSlots uses
   // before a duration is actually chosen; it's revisable from the booking
   // details page once this is confirmed.
-  const [sh, sm] = startTime.split(":").map(Number);
-  const endMinutes = (sh * 60 + sm + bookingType.minDurationMinutes) % (24 * 60);
-  const endTime = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+  // Past midnight stays past midnight (23:00 + 2h is 25:00), like the guest site.
+  const endTime = formatMinutes(toMinutes(startTime) + bookingType.minDurationMinutes);
 
   const booking = await prisma.$transaction(async (tx) => {
     let bookingRef: string | null = null;
@@ -117,7 +122,8 @@ export async function createManualEnquiry(formData: FormData): Promise<ActionRes
     });
   });
 
-  await logBookingEvent({ bookingId: booking.id, actor: takenByStaffName, kind: "created", detail: `Enquiry taken for ${partySize} at ${startTime}` });
+  const session = await getCurrentStaffSession();
+  await logBookingEvent({ bookingId: booking.id, actor: (session && actorLabel(session, takenByStaffName)) ?? takenByStaffName, kind: "created", detail: `Enquiry taken for ${partySize} at ${clock(startTime)}` });
 
   // Send the branded "enquiry received" email and log it on the thread,
   // mirroring the customer widget. An enquiry always has an email (required

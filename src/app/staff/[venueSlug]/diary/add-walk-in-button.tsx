@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import { createWalkIn } from "./actions";
+import { useStaffName } from "@/components/staff-name";
 import { buttonStyles } from "@/components/ui/button";
 
 /**
@@ -38,6 +39,7 @@ export function AddWalkInButton({
   const [bookingTypeId, setBookingTypeId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const staffName = useStaffName();
 
   function close() {
     setOpen(false);
@@ -56,7 +58,7 @@ export function AddWalkInButton({
     });
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const partySizeNum = Number(partySize);
     if (!Number.isInteger(partySizeNum) || partySizeNum < 1) {
@@ -67,6 +69,8 @@ export function AddWalkInButton({
       setError("Pick at least one table and a booking type.");
       return;
     }
+    const actedBy = await staffName.ask();
+    if (actedBy === null) return;
     setError(null);
     const now = new Date();
     const startTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -79,6 +83,7 @@ export function AddWalkInButton({
         tableIds: [...tableIds],
         bookingTypeId,
         startTime,
+        actedBy,
       });
       if (result.ok) {
         close();

@@ -42,7 +42,7 @@ export function EnquiryPanel({
     <section>
       <h2 className="text-base font-semibold tracking-tight text-zinc-900">Enquiry</h2>
       <Card className="mt-3 flex flex-col gap-5">
-        <ActionForm action={updateEnquiryPipeline} resetOnSuccess={false} className="flex flex-col gap-4">
+        <ActionForm needsName action={updateEnquiryPipeline} resetOnSuccess={false} className="flex flex-col gap-4">
           {hidden}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
@@ -121,7 +121,7 @@ export function EnquiryPanel({
           <p className="mt-0.5 text-xs text-zinc-500">
             Emails the proposal message with a payment link for each stage. Paying the first one confirms the booking automatically. Save the message above first.
           </p>
-          <ActionForm action={sendProposal} className="mt-3 flex flex-col gap-3">
+          <ActionForm needsName action={sendProposal} className="mt-3 flex flex-col gap-3">
             {hidden}
             <ProposalStages />
             <div>
@@ -136,11 +136,11 @@ export function EnquiryPanel({
         </div>
 
         <div className="flex flex-wrap items-end gap-3 border-t border-zinc-100 pt-4">
-          <ActionForm action={confirmEnquiry}>
+          <ActionForm needsName action={confirmEnquiry}>
             {hidden}
             <SubmitButton label="Confirm as a booking" pendingLabel="Confirming..." className={buttonStyles("primary", "md")} />
           </ActionForm>
-          <ActionForm action={markEnquiryLost} className="flex flex-wrap items-end gap-2">
+          <ActionForm needsName action={markEnquiryLost} className="flex flex-wrap items-end gap-2">
             {hidden}
             <label className="flex flex-col gap-1">
               <span className="text-xs text-zinc-500">Not going ahead? Why</span>

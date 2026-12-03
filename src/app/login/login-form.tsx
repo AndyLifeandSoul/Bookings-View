@@ -120,6 +120,11 @@ export function LoginForm({ next }: { next: string }) {
           Back
         </button>
       )}
+      {!challenge && (
+        <a href="/forgot-password" className="text-center text-sm text-zinc-500 underline underline-offset-2 hover:text-zinc-800">
+          Forgotten your password?
+        </a>
+      )}
     </form>
   );
 }

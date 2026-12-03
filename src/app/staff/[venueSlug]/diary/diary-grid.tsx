@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { moveBookingTable } from "./actions";
 import { checkInBooking, checkOutBooking, undoCheckOut } from "../bookings/[id]/actions";
 import { buttonStyles } from "@/components/ui/button";
 import { clock } from "@/lib/time/clock";
+import { useStaffName } from "@/components/staff-name";
 
 export interface DiaryTable {
   id: string;
@@ -108,9 +109,11 @@ export function DiaryGrid({
   isLastNight?: boolean;
 }) {
   const router = useRouter();
+  const staffName = useStaffName();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [dragOverTableId, setDragOverTableId] = useState<string | null>(null);
+  const dragging = useRef(false);
   // Minutes-since-midnight for "right now", re-read every 30s so the line
   // creeps across the grid in real time rather than freezing at page load -
   // this is what turns the diary from a static plan into something that
@@ -130,6 +133,8 @@ export function DiaryGrid({
   }, [isToday, isLastNight]);
   const [popover, setPopover] = useState<{
     booking: DiaryBooking;
+    /** The table row the block was tapped on (null for an unassigned booking), for "Move to". */
+    fromTableId: string | null;
     x: number;
     y: number;
     /** Which side of the anchor block the popover sits on, so its little arrow can point back the other way. */
@@ -138,6 +143,26 @@ export function DiaryGrid({
     arrowLeft: number;
   } | null>(null);
   const [isTogglingArrival, startArrivalTransition] = useTransition();
+
+  // Keeps every screen up to date on its own (audit S1): new online
+  // bookings, cancellations and changes made on another device appear
+  // within 45 seconds, and straight away when the tab comes back into view.
+  // Skipped while someone is mid-drag, has a booking open in the popover or
+  // a change is saving, so the grid never shifts under their hand.
+  const busy = useRef(false);
+  busy.current = !!popover || isPending || isTogglingArrival;
+  useEffect(() => {
+    function refresh() {
+      if (document.visibilityState !== "visible" || dragging.current || busy.current) return;
+      router.refresh();
+    }
+    const id = window.setInterval(refresh, 45_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
 
   // Closes the popover on Escape - the backdrop click handles the other
   // "close without acting" path, this covers keyboard users and the habit
@@ -157,8 +182,9 @@ export function DiaryGrid({
 
   const unassigned = bookings.filter((b) => b.tableIds.length === 0);
 
-  function handleDrop(toTableId: string, e: React.DragEvent) {
+  async function handleDrop(toTableId: string, e: React.DragEvent) {
     e.preventDefault();
+    dragging.current = false;
     setDragOverTableId(null);
     const raw = e.dataTransfer.getData("text/plain");
     if (!raw) return;
@@ -187,17 +213,21 @@ export function DiaryGrid({
       }
     }
     if (payload.fromTableId === toTableId && !newStartTime) return;
+    await moveBooking(payload.bookingId, payload.fromTableId, toTableId, newStartTime);
+  }
+
+  /** Shared by drag and drop and the popover's "Move to" (the touch-friendly way, audit S6). */
+  async function moveBooking(bookingId: string, fromTableId: string | null, toTableId: string, newStartTime?: string) {
+    const actedBy = await staffName.ask();
+    if (actedBy === null) return;
     setError(null);
     startTransition(async () => {
-      const result = await moveBookingTable({
-        bookingId: payload.bookingId,
-        fromTableId: payload.fromTableId,
-        toTableId,
-        venueId,
-        venueSlug,
-        newStartTime,
-      });
+      const result = await moveBookingTable({ bookingId, fromTableId, toTableId, venueId, venueSlug, newStartTime, actedBy });
       if (!result.ok) setError(result.error ?? "Couldn't move that booking.");
+      else {
+        setPopover(null);
+        router.refresh();
+      }
     });
   }
 
@@ -215,7 +245,7 @@ export function DiaryGrid({
    * the block when there isn't room below (bottom table rows), and only
    * nudges sideways/vertically the minimum needed to stay on-screen.
    */
-  function openPopover(booking: DiaryBooking, e: React.MouseEvent<HTMLButtonElement>) {
+  function openPopover(booking: DiaryBooking, e: React.MouseEvent<HTMLButtonElement>, fromTableId: string | null) {
     e.preventDefault();
     e.stopPropagation();
     const rect = e.currentTarget.getBoundingClientRect();
@@ -236,11 +266,14 @@ export function DiaryGrid({
     // still visibly connects back to the block even after the x-nudge above.
     const arrowLeft = Math.min(Math.max(rect.left + rect.width / 2 - x, 18), POPOVER_WIDTH - 18);
 
-    setPopover({ booking, x, y: Math.max(y, 8), placement, arrowLeft });
+    setPopover({ booking, fromTableId, x, y: Math.max(y, 8), placement, arrowLeft });
   }
 
-  function handleArrivalAction(booking: DiaryBooking) {
+  async function handleArrivalAction(booking: DiaryBooking) {
+    const actedBy = await staffName.ask();
+    if (actedBy === null) return;
     const fd = new FormData();
+    fd.set("actedBy", actedBy);
     fd.set("id", booking.id);
     fd.set("venueId", venueId);
     fd.set("venueSlug", venueSlug);
@@ -315,13 +348,17 @@ export function DiaryGrid({
         type="button"
         draggable
         onDragStart={(e) => {
+          dragging.current = true;
           const grabOffsetPx = e.clientX - e.currentTarget.getBoundingClientRect().left;
           e.dataTransfer.setData(
             "text/plain",
             JSON.stringify({ bookingId: booking.id, fromTableId, grabOffsetPx, startTime: booking.startTime } satisfies DragPayload),
           );
         }}
-        onClick={(e) => openPopover(booking, e)}
+        onDragEnd={() => {
+          dragging.current = false;
+        }}
+        onClick={(e) => openPopover(booking, e, fromTableId)}
         title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
         className={`absolute top-1 bottom-1 flex cursor-pointer flex-col overflow-hidden rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"} ${booking.checkedOutAt ? "opacity-50" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
         style={{ left: `${pctLeft(toMinutes(booking.startTime))}%`, width: `${pctWidth(toMinutes(booking.startTime), toMinutes(booking.endTime))}%` }}
@@ -384,12 +421,16 @@ export function DiaryGrid({
                 type="button"
                 draggable
                 onDragStart={(e) => {
+                  dragging.current = true;
                   e.dataTransfer.setData(
                     "text/plain",
                     JSON.stringify({ bookingId: booking.id, fromTableId: null } satisfies DragPayload),
                   );
                 }}
-                onClick={(e) => openPopover(booking, e)}
+                onDragEnd={() => {
+                  dragging.current = false;
+                }}
+                onClick={(e) => openPopover(booking, e, null)}
                 className={`flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"}`}
               >
                 <span
@@ -562,6 +603,30 @@ export function DiaryGrid({
                   </>
                 )}
               </button>
+              {/* Tap-to-move: the same move as dragging, for phones and
+                  tablets where dragging a block doesn't work (audit S6). */}
+              <label className="flex items-center gap-2 rounded-md border border-zinc-200 px-2 py-1 text-xs text-zinc-600">
+                <span className="shrink-0">{popover.fromTableId ? "Move to" : "Seat at"}</span>
+                <select
+                  aria-label={popover.fromTableId ? "Move to table" : "Seat at table"}
+                  value=""
+                  disabled={isPending}
+                  onChange={(e) => {
+                    if (e.target.value) void moveBooking(popover.booking.id, popover.fromTableId, e.target.value);
+                  }}
+                  className="min-w-0 flex-1 rounded border-0 bg-transparent py-1 text-sm text-zinc-900 focus:ring-0"
+                >
+                  <option value="">{isPending ? "Moving…" : "Choose a table"}</option>
+                  {tables
+                    .filter((t) => t.id !== popover.fromTableId)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                        {t.areaName ? ` (${t.areaName})` : ""}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <Link
                 href={`/staff/${venueSlug}/bookings/${popover.booking.id}`}
                 className={buttonStyles("ghost", "sm", "w-full justify-center")}

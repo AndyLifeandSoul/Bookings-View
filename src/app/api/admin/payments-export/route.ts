@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { csvCell } from "@/lib/csv";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function csvEscape(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  return csvCell(value);
 }
 
 /** Every online payment for bookings in a date range, for the accounts. Owners and managers only. */

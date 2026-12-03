@@ -1,6 +1,8 @@
+import { cache } from "react";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { cookies } from "next/headers";
 import type { StaffRole } from "@/generated/prisma";
+import { prisma } from "@/lib/db/client";
 
 export const SESSION_COOKIE_NAME = "ls_staff_session";
 
@@ -8,9 +10,10 @@ export const SESSION_COOKIE_NAME = "ls_staff_session";
  * 14 days, not a shorter/rolling session. Hospitality back-office logins
  * are often a shared laptop/tablet at the venue, not a personal device —
  * daily re-login would just get worked around by staff writing the
- * password on a sticky note. If a role or access needs revoking sooner
- * than that, disable the StaffUser row (`active: false`) rather than
- * relying on the session expiring.
+ * password on a sticky note. Revoking is immediate regardless: every
+ * request re-reads the login from the database (loadLiveSession), so
+ * switching a login off, changing its role or changing its password takes
+ * effect on the next click (audit H3).
  */
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
 
@@ -61,6 +64,51 @@ export async function verifySessionToken(token: string): Promise<StaffSessionCla
   }
 }
 
+export interface LiveSession extends StaffSessionClaims {
+  /**
+   * An owner or manager login without two-step sign-in. Those logins can
+   * export every guest, so they're sent to set it up before anything else
+   * (audit H8). Always false for venue (STAFF) logins.
+   */
+  needsTwoStep: boolean;
+}
+
+/**
+ * Checks a signed session against the login as it is now (audit H3): it
+ * must still exist and be switched on, and the session must be newer than
+ * the last password change (sessionsValidAfter). Role, name and venue come
+ * from the database, not the cookie, so a role change applies at once.
+ */
+export async function loadLiveSession(token: string): Promise<LiveSession | null> {
+  const claims = await verifySessionToken(token);
+  if (!claims?.staffUserId) return null;
+  const user = await prisma.staffUser.findUnique({
+    where: { id: claims.staffUserId },
+    select: {
+      active: true,
+      role: true,
+      name: true,
+      email: true,
+      totpEnabledAt: true,
+      sessionsValidAfter: true,
+      venue: { select: { id: true, slug: true, name: true } },
+    },
+  });
+  if (!user || !user.active) return null;
+  if (user.role === "STAFF" && !user.venue) return null;
+  if (user.sessionsValidAfter && (claims.iat ?? 0) < Math.floor(user.sessionsValidAfter.getTime() / 1000)) return null;
+  return {
+    ...claims,
+    role: user.role,
+    name: user.name,
+    email: user.email,
+    venueId: user.venue?.id ?? null,
+    venueSlug: user.venue?.slug ?? null,
+    venueName: user.venue?.name ?? null,
+    needsTwoStep: user.role !== "STAFF" && !user.totpEnabledAt,
+  };
+}
+
 /**
  * Reads and verifies the session cookie for the current request. Used by
  * Server Components/Route Handlers that need to know who's logged in (to
@@ -68,12 +116,12 @@ export async function verifySessionToken(token: string): Promise<StaffSessionCla
  * middleware.ts, which is what actually blocks unauthenticated requests
  * from reaching anything but /login in the first place.
  */
-export async function getCurrentStaffSession(): Promise<StaffSessionClaims | null> {
+export const getCurrentStaffSession = cache(async (): Promise<LiveSession | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
-}
+  return loadLiveSession(token);
+});
 
 export function sessionCookieOptions() {
   return {

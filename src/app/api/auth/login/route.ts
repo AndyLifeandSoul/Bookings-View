@@ -2,16 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { verifyPassword } from "@/lib/auth/password";
 import { issueSession } from "@/lib/auth/issue-session";
-import {
-  TOO_MANY,
-  clientIp,
-  createCodeChallenge,
-  ipBlocked,
-  isLocked,
-  recordFailure,
-  recordUnknownEmailFailure,
-  unknownEmailBlocked,
-} from "@/lib/auth/login-guard";
+import { TOO_MANY, clientIp, createCodeChallenge, ipBlocked, isLocked, recordFailure } from "@/lib/auth/login-guard";
 
 interface LoginBody {
   email?: string;
@@ -34,7 +25,8 @@ export async function POST(request: NextRequest) {
   }
 
   const tooMany = () => NextResponse.json({ error: TOO_MANY }, { status: 429 });
-  if (ipBlocked(clientIp(request))) return tooMany();
+  const ip = clientIp(request);
+  if (await ipBlocked(ip)) return tooMany();
 
   const staffUser = await prisma.staffUser.findUnique({
     where: { email },
@@ -46,13 +38,12 @@ export async function POST(request: NextRequest) {
   // benefit to a real user. The lockout answer is the same for both too.
   const genericError = () => NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
 
+  if (await isLocked(email, ip, staffUser)) return tooMany();
+
   if (!staffUser || !staffUser.active) {
-    if (unknownEmailBlocked(email)) return tooMany();
-    recordUnknownEmailFailure(email);
+    await recordFailure(email, ip, null);
     return genericError();
   }
-
-  if (isLocked(staffUser)) return tooMany();
 
   // Defensive, shouldn't happen: staff-account creation always requires a
   // venue for a STAFF role. Only OWNER/MANAGER are meant to have none.
@@ -63,7 +54,7 @@ export async function POST(request: NextRequest) {
 
   const passwordMatches = await verifyPassword(password, staffUser.passwordHash);
   if (!passwordMatches) {
-    await recordFailure(staffUser);
+    await recordFailure(email, ip, staffUser);
     return genericError();
   }
 
