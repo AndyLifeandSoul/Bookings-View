@@ -165,17 +165,22 @@ export function DiaryGrid({
     } catch {
       return;
     }
-    // Sideways drops move the time as well, snapped to 15 minutes.
+    // Dropping on a different table only ever moves the table: the time
+    // stays exactly as it was, however far sideways the pointer drifted on
+    // the way (a table move that also nudged the start time was a real
+    // problem). Dragging along the same table's row is how the time moves,
+    // snapped to 15 minutes.
     let newStartTime: string | undefined;
     const track = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-track]");
-    if (track && payload.startTime && payload.grabOffsetPx != null) {
+    if (payload.fromTableId === toTableId && track && payload.startTime && payload.grabOffsetPx != null) {
       const rect = track.getBoundingClientRect();
       const leftPx = e.clientX - rect.left - payload.grabOffsetPx;
       const minutes = Math.round((startMinutes + (leftPx / rect.width) * span) / 15) * 15;
       const current = toMinutes(payload.startTime);
       if (Math.abs(minutes - current) >= 15 && minutes >= 0) {
-        const m = ((minutes % 1440) + 1440) % 1440;
-        newStartTime = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+        // Kept past 24:00 for after-midnight starts (stored as 24:30 etc, so
+        // the booking stays on the evening it belongs to).
+        newStartTime = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
       }
     }
     if (payload.fromTableId === toTableId && !newStartTime) return;
