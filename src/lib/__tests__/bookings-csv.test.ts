@@ -22,3 +22,19 @@ describe("DesignMyNight import", () => {
     expect(r.rows.map((x) => x.skip)).toEqual(["Cancelled or lost", "Date has passed"]);
   });
 });
+
+import { readSpecialDatesCsv } from "@/lib/import/special-dates-csv";
+
+describe("special dates import (audit D10)", () => {
+  it("reads closures, hours and UK dates", () => {
+    const { rows, problems } = readSpecialDatesCsv("Venue,Date,Until,Opens,Closes,Note\nall,25/12/2026,26/12/2026,,,Christmas\ndv8,2026-12-18,,12:00,01:00,DJ\nArriba,2026-02-30,,,,Bad date");
+    expect(problems).toEqual([]);
+    expect(rows[0]).toMatchObject({ venueText: "all", dateFrom: "2026-12-25", dateTo: "2026-12-26", canBook: false, problem: null });
+    expect(rows[1]).toMatchObject({ dateFrom: "2026-12-18", dateTo: "2026-12-18", canBook: true, startTime: "12:00", endTime: "01:00" });
+    expect(rows[2].problem).toMatch(/not recognised/);
+  });
+  it("needs both times when open", () => {
+    const { rows } = readSpecialDatesCsv("Venue,Date,Opens,Closes\ndv8,2026-12-18,12:00,");
+    expect(rows[0].problem).toMatch(/both/);
+  });
+});

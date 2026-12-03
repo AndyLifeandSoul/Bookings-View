@@ -32,12 +32,17 @@ export default async function SettingsVenuePickerPage() {
     <div className="animate-in mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Settings</h1>
+        <div className="flex flex-wrap items-center gap-2">
+        <Link href="/admin/settings/special-dates" className={buttonStyles("secondary", "sm")}>
+          Import special dates
+        </Link>
         {session.role === "OWNER" && (
           <Link href="/admin/settings/new-venue" className={buttonStyles("primary", "sm")}>
             <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
             Add venue
           </Link>
         )}
+        </div>
       </div>
 
       {venues.length === 0 ? (
