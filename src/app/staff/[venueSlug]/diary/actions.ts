@@ -9,6 +9,7 @@ import { toMinutes, formatMinutes } from "@/lib/bookings/time";
 import { formatBookingRef } from "@/lib/bookings/booking-reference";
 import { logBookingEvent } from "@/lib/bookings/events";
 import { clock } from "@/lib/time/clock";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 export interface MoveResult {
   ok: boolean;
@@ -40,7 +41,7 @@ export async function moveBookingTable(params: {
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) {
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That booking doesn't belong to your venue." };
   }
 
@@ -146,7 +147,7 @@ export async function createWalkIn(params: {
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) {
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That venue isn't yours." };
   }
 

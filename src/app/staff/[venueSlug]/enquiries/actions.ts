@@ -15,12 +15,13 @@ import { logOutboundEmail } from "@/lib/email/log-message";
 import { resolveVenueLogoUrl } from "@/lib/venues/logo";
 import { ENQUIRY_STAGES } from "@/lib/bookings/enquiry-stages";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 
 async function access(venueId: string): Promise<{ name: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) return { error: "That enquiry doesn't belong to your venue." };
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) return { error: "That enquiry doesn't belong to your venue." };
   return { name: session.name };
 }
 

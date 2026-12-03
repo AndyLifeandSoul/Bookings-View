@@ -13,12 +13,13 @@ import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion } from "@/lib/bookings/occasions";
 import { computeTableAvailability, type TableAvailabilityInfo } from "@/lib/staff/recommend-tables";
 import { clock } from "@/lib/time/clock";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 /** Same "trust nothing but the session" shape as the booking-details actions - see that file's requireVenueAccess doc comment. */
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) {
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { error: "That venue isn't yours." };
   }
   return { ok: true };

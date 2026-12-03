@@ -23,6 +23,7 @@ import { isOccasion, occasionLabel } from "@/lib/bookings/occasions";
 import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
 import { clock } from "@/lib/time/clock";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 /** Who to name in the booking history for this request. */
 async function actorName(): Promise<string> {
@@ -51,7 +52,7 @@ async function requireVenueAccess(
 ): Promise<{ staffUserId: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) {
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { error: "That booking doesn't belong to your venue." };
   }
   return { staffUserId: session.staffUserId };

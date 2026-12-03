@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import type { StaffSessionClaims } from "@/lib/auth/session";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 export interface StaffVenue {
   id: string;
@@ -22,8 +23,9 @@ export interface StaffVenue {
 
 /**
  * Every page under /staff/[venueSlug] calls this. A STAFF session is tied
- * to exactly one venue (session.venueSlug) — asked to view a *different*
- * venue's diary, it's redirected back to its own rather than shown a 404,
+ * to its own venue (session.venueSlug) plus any extra venues an owner has
+ * given it (StaffUserVenue) — asked to view any other venue's diary, it's
+ * redirected back to its own rather than shown a 404,
  * since typing another venue's slug in the URL is a plausible accident, not
  * an attack worth being cryptic about. OWNER/MANAGER are venue-independent
  * and can view any active venue's diary.
@@ -34,16 +36,17 @@ export async function requireStaffVenue(
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login");
 
-  if (session.role === "STAFF") {
-    if (session.venueSlug !== venueSlug) {
-      redirect(`/staff/${session.venueSlug}`);
-    }
-  }
-
   const venue = await prisma.venue.findUnique({
     where: { slug: venueSlug },
     select: { id: true, slug: true, name: true, active: true, timezone: true },
   });
+
+  // A STAFF login can use its own venue and any extra ones an owner has
+  // given it (shared buildings, see StaffUserVenue). Anything else goes
+  // back to its own venue.
+  if (session.role === "STAFF" && session.venueSlug !== venueSlug && !(venue && (await canUseVenue(session, venue.id)))) {
+    redirect(`/staff/${session.venueSlug}`);
+  }
   if (!venue || !venue.active) notFound();
 
   return { session, venue };

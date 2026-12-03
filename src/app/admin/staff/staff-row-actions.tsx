@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { toggleStaffActive, resetStaffPassword, turnOffStaffTwoStep, unlockStaff, type CreateStaffResult } from "./actions";
+import { toggleStaffActive, resetStaffPassword, turnOffStaffTwoStep, unlockStaff, setStaffExtraVenues, type CreateStaffResult } from "./actions";
 import type { ActionResult } from "@/components/action-form";
 
 export function ToggleActiveButton({ id, active }: { id: string; active: boolean }) {
@@ -81,4 +81,41 @@ export function TurnOffTwoStepButton({ id }: { id: string }) {
 
 export function UnlockButton({ id }: { id: string }) {
   return <SmallAction id={id} label="Unlock" action={unlockStaff} />;
+}
+
+/** "Also uses" for a STAFF login: tick the other venues it can switch to (shared buildings). */
+export function ExtraVenuesControl({
+  id,
+  ownVenueId,
+  venues,
+  selected,
+}: {
+  id: string;
+  ownVenueId: string | null;
+  venues: { id: string; name: string }[];
+  selected: string[];
+}) {
+  const [state, formAction, pending] = useActionState<ActionResult, FormData>(async (_prev, fd) => setStaffExtraVenues(fd), undefined);
+  const others = venues.filter((v) => v.id !== ownVenueId);
+  return (
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-[var(--accent)]">
+        {selected.length ? "Change other venues" : "Add another venue"}
+      </summary>
+      <form action={formAction} className="mt-2 flex flex-col gap-1.5 rounded-md border border-zinc-200 bg-white p-2.5">
+        <input type="hidden" name="id" value={id} />
+        <span className="text-zinc-500">Can also switch to:</span>
+        {others.map((v) => (
+          <label key={v.id} className="flex items-center gap-2 text-sm text-zinc-700">
+            <input type="checkbox" name="extraVenueId" value={v.id} defaultChecked={selected.includes(v.id)} className="h-4 w-4 rounded border-zinc-300" />
+            {v.name}
+          </label>
+        ))}
+        <button type="submit" disabled={pending} className="mt-1 self-start rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">
+          {pending ? "Saving..." : "Save"}
+        </button>
+        {state?.error ? <span className="text-[var(--danger)]">{state.error}</span> : null}
+      </form>
+    </details>
+  );
 }

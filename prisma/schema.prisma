@@ -69,6 +69,7 @@ model Venue {
   timezone  String   @default("Europe/London")
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+  staffExtraAccess StaffUserVenue[]
   updatedAt DateTime @updatedAt
 
   // Real-world contact details, also what satisfies Dojo's "contact
@@ -1417,6 +1418,8 @@ model StaffUser {
   /// constraint, since this table has no writers outside that one app.
   venueId String?
   venue   Venue?    @relation(fields: [venueId], references: [id])
+  /// See StaffUserVenue.
+  extraVenues StaffUserVenue[]
   name    String
   email   String    @unique
   role    StaffRole @default(STAFF)
@@ -1790,4 +1793,17 @@ model GuestListEntry {
   addedBy      String?
   createdAt    DateTime        @default(now())
   @@index([venueId, date])
+}
+
+/// Extra venues a STAFF login can also use, on top of its own (StaffUser.venueId).
+/// For venues that share a building and a laptop (Arriba with Rumba Congleton,
+/// Rumba Nantwich with Crazy Moose Nantwich): one sign-in, a venue switcher in
+/// the top bar. OWNER/MANAGER logins already see every venue and don't need rows.
+model StaffUserVenue {
+  staffUserId String
+  staffUser   StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  venueId     String
+  venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([staffUserId, venueId])
 }

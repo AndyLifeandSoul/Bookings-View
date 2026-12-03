@@ -128,3 +128,24 @@ export async function unlockStaff(formData: FormData): Promise<ActionResult> {
   await prisma.staffUser.updateMany({ where: { id }, data: { failedLoginCount: 0, lockedUntil: null } });
   revalidatePath("/admin/staff");
 }
+
+/**
+ * Sets the extra venues a STAFF login can also use (StaffUserVenue), for
+ * venues sharing a building and a laptop. OWNER only, like the rest of
+ * this page. Its own venue is never stored here.
+ */
+export async function setStaffExtraVenues(formData: FormData): Promise<ActionResult> {
+  const session = await requireAdminSession();
+  if (session.role !== "OWNER") return { error: "Only owners can change staff access." };
+  const id = String(formData.get("id") ?? "");
+  const user = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, role: true, venueId: true } });
+  if (!user) return { error: "That account no longer exists." };
+  if (user.role !== "STAFF") return { error: "Owners and managers already see every venue." };
+  const wanted = formData.getAll("extraVenueId").map(String).filter((v) => v && v !== user.venueId);
+  const valid = wanted.length ? await prisma.venue.findMany({ where: { id: { in: wanted } }, select: { id: true } }) : [];
+  await prisma.$transaction([
+    prisma.staffUserVenue.deleteMany({ where: { staffUserId: id } }),
+    prisma.staffUserVenue.createMany({ data: valid.map((v) => ({ staffUserId: id, venueId: v.id })) }),
+  ]);
+  revalidatePath("/admin/staff");
+}

@@ -8,11 +8,12 @@ import type { ActionResult } from "@/components/action-form";
 import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
 import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion } from "@/lib/bookings/occasions";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && session.venueId !== venueId) {
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
     return { error: "That venue isn't yours." };
   }
   return { ok: true };

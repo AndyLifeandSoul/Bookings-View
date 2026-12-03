@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
+import { venuesForSession } from "@/lib/staff/venue-access";
 import { getUnreadMessageCount } from "@/lib/staff/get-unread-message-count";
 import { getPendingEnquiryCount } from "@/lib/staff/get-pending-enquiry-count";
 import { TopBar } from "@/components/top-bar";
@@ -34,7 +34,7 @@ export default async function StaffVenueLayout({
   const { session, venue } = await requireStaffVenue(venueSlug);
 
   const [venues, unreadCount, enquiryCount] = await Promise.all([
-    session.role === "STAFF" ? Promise.resolve([]) : listActiveVenues(),
+    venuesForSession(session),
     getUnreadMessageCount(venue.id),
     getPendingEnquiryCount(venue.id),
   ]);

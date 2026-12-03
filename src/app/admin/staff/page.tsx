@@ -6,7 +6,7 @@ import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CreateStaffForm } from "./create-staff-form";
-import { ToggleActiveButton, ResetPasswordButton, TurnOffTwoStepButton, UnlockButton } from "./staff-row-actions";
+import { ToggleActiveButton, ResetPasswordButton, TurnOffTwoStepButton, UnlockButton, ExtraVenuesControl } from "./staff-row-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function StaffAccountsPage() {
   const [staffUsers, venues] = await Promise.all([
     prisma.staffUser.findMany({
       orderBy: [{ role: "asc" }, { name: "asc" }],
-      include: { venue: { select: { name: true } } },
+      include: { venue: { select: { name: true } }, extraVenues: { select: { venueId: true, venue: { select: { name: true } } } } },
     }),
     listActiveVenues(),
   ]);
@@ -60,7 +60,15 @@ export default async function StaffAccountsPage() {
                   <td className="px-4 py-3 font-medium text-zinc-900">{user.name}</td>
                   <td className="px-4 py-3 text-zinc-600">{user.email}</td>
                   <td className="px-4 py-3 text-zinc-600">{roleLabel(user.role)}</td>
-                  <td className="px-4 py-3 text-zinc-600">{user.venue?.name ?? "Every venue"}</td>
+                  <td className="px-4 py-3 text-zinc-600">
+                    {user.venue?.name ?? "Every venue"}
+                    {user.extraVenues.length > 0 && (
+                      <span className="block text-xs text-zinc-500">also {user.extraVenues.map((e) => e.venue.name).join(", ")}</span>
+                    )}
+                    {user.role === "STAFF" && (
+                      <ExtraVenuesControl id={user.id} ownVenueId={user.venueId} venues={venues} selected={user.extraVenues.map((e) => e.venueId)} />
+                    )}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge variant={user.active ? "success" : "neutral"}>{user.active ? "Active" : "Deactivated"}</Badge>
                     {user.lockedUntil && user.lockedUntil > now && <span className="ml-1.5"><Badge variant="warning">Locked</Badge></span>}
