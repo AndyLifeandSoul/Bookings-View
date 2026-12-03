@@ -1,4 +1,4 @@
-import { getCustomerAppUrl } from "@/lib/pre-order/links";
+import { fetchCustomerApi } from "@/lib/pre-order/links";
 import type { PaymentAccountCode } from "./types";
 
 export interface RemoteIntentParams {
@@ -35,7 +35,7 @@ export async function createPaymentIntentViaCustomerApp(params: RemoteIntentPara
 
   let res: Response;
   try {
-    res = await fetch(`${getCustomerAppUrl()}/api/internal/payments/create-intent`, {
+    res = await fetchCustomerApi(`/api/internal/payments/create-intent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": secret },
       body: JSON.stringify({ ...params, currency: "GBP", captureMode: "AUTO" }),

@@ -1,4 +1,4 @@
-import { getCustomerAppUrl } from "@/lib/pre-order/links";
+import { fetchCustomerApi } from "@/lib/pre-order/links";
 
 export type MoneyAction = "refund" | "charge_no_show" | "release_hold" | "refresh";
 
@@ -15,7 +15,7 @@ export async function bookingMoneyAction(
   const secret = process.env.INTERNAL_API_SECRET;
   if (!secret) return { error: "INTERNAL_API_SECRET isn't set, so this app can't reach the payment service." };
   try {
-    const res = await fetch(`${getCustomerAppUrl()}/api/internal/bookings/${bookingId}/money`, {
+    const res = await fetchCustomerApi(`/api/internal/bookings/${bookingId}/money`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": secret },
       body: JSON.stringify(body),

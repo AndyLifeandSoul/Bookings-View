@@ -1,7 +1,7 @@
 "use server";
 
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
-import { getCustomerAppUrl } from "@/lib/pre-order/links";
+import { fetchCustomerApi } from "@/lib/pre-order/links";
 import { prisma } from "@/lib/db/client";
 import { clock } from "@/lib/time/clock";
 
@@ -28,9 +28,9 @@ export async function previewGuestTimes(venueId: string, bookingTypeId: string, 
   if (!type) return { error: "Booking type not found." };
   if (!type.active) return { error: "This booking type is switched off, so guests can't see it at all." };
 
-  const url = `${getCustomerAppUrl()}/api/venues/${encodeURIComponent(type.venue.slug)}/availability?bookingType=${encodeURIComponent(type.slug)}&date=${date}&partySize=${size}`;
+  const path = `/api/venues/${encodeURIComponent(type.venue.slug)}/availability?bookingType=${encodeURIComponent(type.slug)}&date=${date}&partySize=${size}`;
   try {
-    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    const res = await fetchCustomerApi(path, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
     const body = (await res.json().catch(() => ({}))) as { slots?: { startMinutes: number; availableDurationsMinutes: number[] }[]; error?: string };
     if (!res.ok) return { error: body.error ?? `The booking site answered ${res.status}.` };
     return {
