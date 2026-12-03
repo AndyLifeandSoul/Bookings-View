@@ -540,7 +540,7 @@ function FormBody({
           </label>
           <Field
             label="Stop taking bookings"
-            hint="Counted to the minute from each arrival time. With 2 days, a 3pm Saturday table stops being bookable at 3pm on Thursday. Applies to online bookings; staff can still add them in the diary."
+            hint="Counted in whole days. With 2 days, Saturday can be booked up to the end of Thursday, whatever time the table is for. For a cut-off in hours, use Minimum notice. Applies to online bookings; staff can still add them in the diary."
           >
             <select name="bookingCutoffDays" defaultValue={initial.bookingCutoffDays ?? ""} className={`${selectClass} w-fit`}>
               <option value="">Right up until they arrive</option>

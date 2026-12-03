@@ -166,7 +166,7 @@ export function buildSummary(s: SummaryInput): Summary {
   }
   if (s.bookingCutoffDays != null && s.bookingCutoffDays > 0) {
     const n = s.bookingCutoffDays;
-    lines.push(`Bookings close ${n} ${n === 1 ? "day" : "days"} before each arrival time.`);
+    lines.push(`Online bookings close at the end of the day ${n} ${n === 1 ? "day" : "days"} before.`);
   }
 
   if (s.minLeadMinutes) lines.push(`Online bookings close ${formatDuration(s.minLeadMinutes)} before arrival.`);
