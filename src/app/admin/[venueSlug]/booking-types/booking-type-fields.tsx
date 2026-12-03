@@ -429,8 +429,9 @@ function FormBody({
             <span className="flex flex-col">
               <span className="text-sm font-medium text-zinc-800">This is private hire</span>
               <span className="text-xs text-zinc-500">
-                Lets it be booked on days or hours you&apos;ve set to private hire only in Opening hours. Leave unticked
-                for everyday bookings.
+                Ignores the venue&apos;s opening hours: set the days and times below and it can be booked then, even when the
+                venue is normally shut. Only a Special Date closed all day stops it. Without times below it follows opening
+                hours. Leave unticked for everyday bookings.
               </span>
             </span>
           </label>
