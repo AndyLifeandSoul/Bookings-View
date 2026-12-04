@@ -6,6 +6,7 @@ import { Upload } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { MoveConfirmations } from "./move-confirmations";
 import { previewBookingsImport, runBookingsImport, type ImportResult, type PreviewResult } from "./actions";
 import { clock } from "@/lib/time/clock";
 
@@ -20,7 +21,8 @@ function day(dateStr: string | null): string {
   return `${DAYS[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, "0")} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
-export function ImportFlow({ venueSlug }: { venueSlug: string }) {
+export function ImportFlow({ venueSlug, venueName }: { venueSlug: string; venueName: string }) {
+  const [refreshKey, setRefreshKey] = useState(0);
   const [text, setText] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -54,6 +56,7 @@ export function ImportFlow({ venueSlug }: { venueSlug: string }) {
 
   if (done) {
     return (
+      <>
       <Card className="flex flex-col gap-3 p-5">
         <div className="text-base font-semibold text-zinc-900">
           {done.imported} booking{done.imported === 1 ? "" : "s"} imported
@@ -82,6 +85,8 @@ export function ImportFlow({ venueSlug }: { venueSlug: string }) {
           </button>
         </div>
       </Card>
+      <MoveConfirmations venueSlug={venueSlug} venueName={venueName} refreshKey={refreshKey} />
+      </>
     );
   }
 
@@ -92,6 +97,7 @@ export function ImportFlow({ venueSlug }: { venueSlug: string }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {!preview && <MoveConfirmations venueSlug={venueSlug} venueName={venueName} refreshKey={refreshKey} />}
       <Card className="p-5">
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 px-4 py-8 text-center hover:border-[var(--accent)]">
           <Upload className="h-6 w-6 text-zinc-400" strokeWidth={2} />
@@ -178,7 +184,10 @@ export function ImportFlow({ venueSlug }: { venueSlug: string }) {
                 startTransition(async () => {
                   const r = await runBookingsImport(venueSlug, text!, typeMap);
                   if ("error" in r) setError(r.error);
-                  else setDone(r);
+                  else {
+                    setDone(r);
+                    setRefreshKey((k) => k + 1);
+                  }
                 });
               }}
             >

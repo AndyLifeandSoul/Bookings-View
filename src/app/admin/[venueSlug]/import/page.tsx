@@ -11,10 +11,10 @@ export default async function ImportBookingsPage({ params }: { params: Promise<{
       <div>
         <h2 className="text-base font-semibold tracking-tight text-zinc-900">Import bookings</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Bring {venue.name}&apos;s upcoming bookings across from another booking system. Export them as a CSV file (a Collins / DesignMyNight export works as it is), check the preview, then import. Guests aren&apos;t emailed, past and cancelled bookings are left out, and importing the same file again won&apos;t create duplicates.
+          Bring {venue.name}&apos;s upcoming bookings across from another booking system. Export them as a CSV file (a Collins / DesignMyNight export works as it is), check the preview, then import. Past and cancelled bookings are left out, and importing the same file again won&apos;t create duplicates. Nobody is emailed by the import itself: once it&apos;s in, send the new confirmations below.
         </p>
       </div>
-      <ImportFlow venueSlug={venue.slug} />
+      <ImportFlow venueSlug={venue.slug} venueName={venue.name} />
     </div>
   );
 }

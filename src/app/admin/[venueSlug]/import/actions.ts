@@ -8,6 +8,7 @@ import { readBookingsCsv, matchBookingType, type ImportRow } from "@/lib/import/
 import { computeTableAvailability } from "@/lib/staff/recommend-tables";
 import { logBookingEvent } from "@/lib/bookings/events";
 import { formatMinutes, toMinutes } from "@/lib/bookings/time";
+import { londonToday as moveToday, moveCandidatesWhere, renderMoveConfirmation, sendMoveConfirmation } from "@/lib/email/send-move-confirmation";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -103,8 +104,9 @@ export type ImportResult =
   | { imported: number; withTables: number; needTables: { line: number; name: string; dateStr: string; startTime: string; partySize: number }[]; skipped: number };
 
 /**
- * Creates the bookings. No emails go to guests (they already have their
- * booking from the old system). Each one gets the best free table the same
+ * Creates the bookings. No emails go to guests here; the import page then
+ * offers the new "moved to our new system" confirmations (below), sent
+ * a few at a time. Each one gets the best free table the same
  * way the Add booking form suggests one, in date order, so later rows see
  * the tables earlier rows took; any that don't fit stay unassigned for
  * staff to seat from the diary. The old system's reference is kept as the
@@ -183,4 +185,62 @@ export async function runBookingsImport(venueSlug: string, text: string, typeMap
   } catch (err) {
     return { error: err instanceof Error ? err.message : "The import didn't finish." };
   }
+}
+
+/**
+ * New confirmations for bookings brought across from DesignMyNight (see
+ * send-move-confirmation.ts). Sent a few at a time so one click never runs
+ * longer than a page request should, and paced to stay under Microsoft
+ * 365's limit of about 30 emails a minute per mailbox.
+ */
+export async function countMoveConfirmations(venueSlug: string): Promise<{ count: number; noMailbox: boolean }> {
+  const { venue } = await requireAdminVenue(venueSlug);
+  const [count, v] = await Promise.all([
+    prisma.booking.count({ where: moveCandidatesWhere(venue.id, moveToday()) }),
+    prisma.venue.findUnique({ where: { id: venue.id }, select: { email: true } }),
+  ]);
+  return { count, noMailbox: !v?.email };
+}
+
+export async function sendMoveConfirmationsBatch(
+  venueSlug: string,
+  skipIds: string[],
+): Promise<{ error: string } | { sent: number; failedIds: string[]; remaining: number }> {
+  const { venue, session } = await requireAdminVenue(venueSlug);
+  const where = moveCandidatesWhere(venue.id, moveToday());
+  const batch = await prisma.booking.findMany({
+    where: { AND: [where, { id: { notIn: skipIds.slice(0, 2000) } }] },
+    orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    take: 8,
+    select: { id: true },
+  });
+  let sent = 0;
+  const failedIds: string[] = [];
+  for (const [i, b] of batch.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 2100));
+    const result = await sendMoveConfirmation(b.id, session.name);
+    if (result === "sent") sent++;
+    else if (result === "failed") failedIds.push(b.id);
+  }
+  const remaining = await prisma.booking.count({ where: { AND: [where, { id: { notIn: [...skipIds, ...failedIds].slice(0, 2000) } }] } });
+  revalidatePath(`/admin/${venue.slug}/import`);
+  return { sent, failedIds, remaining };
+}
+
+/** What the email looks like, for the next booking that would get one (or a sample). */
+export async function previewMoveConfirmation(venueSlug: string): Promise<{ subject: string; html: string } | { error: string }> {
+  const { venue } = await requireAdminVenue(venueSlug);
+  const select = {
+    bookingRef: true, customerName: true, date: true, startTime: true, partySize: true, manageToken: true, staffNotes: true,
+    bookingType: { select: { name: true } },
+    venue: { select: { slug: true, name: true, email: true, logoUrl: true, logoImageType: true, brandColorHex: true, address: true, phone: true } },
+  } as const;
+  const next = await prisma.booking.findFirst({ where: moveCandidatesWhere(venue.id, moveToday()), orderBy: [{ date: "asc" }, { startTime: "asc" }], select });
+  if (next) return renderMoveConfirmation(next);
+  const v = await prisma.venue.findUnique({ where: { id: venue.id }, select: select.venue.select });
+  if (!v) return { error: "Venue not found." };
+  return renderMoveConfirmation({
+    bookingRef: "DMN-12345678901", customerName: "Sam Sample", date: new Date(`${moveToday()}T00:00:00.000Z`), startTime: "19:30", partySize: 4,
+    manageToken: "sample", staffNotes: null, bookingType: { name: "Table booking" }, venue: v,
+  });
 }
