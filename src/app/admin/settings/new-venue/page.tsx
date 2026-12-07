@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -42,21 +43,27 @@ export default async function NewVenuePage() {
               <input name="phone" type="tel" className={input} />
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-zinc-800">Email</span>
+              <span className="text-sm font-medium text-zinc-800">
+                Email
+                <InfoTip>Guest emails are sent from this address.</InfoTip>
+              </span>
               <input name="email" type="email" className={input} placeholder="bookings@venue.co.uk" />
-              <span className="text-xs text-zinc-500">Guest emails are sent from this address.</span>
             </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-zinc-800">Booking reference code</span>
+              <span className="text-sm font-medium text-zinc-800">
+                Booking reference code
+                <InfoTip>2 to 8 letters or numbers, like FAH in FAH-1042.</InfoTip>
+              </span>
               <input name="bookingCode" className={`${input} w-32 uppercase`} placeholder="FAH" />
-              <span className="text-xs text-zinc-500">2 to 8 letters at the start of each booking reference.</span>
             </label>
             <label className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-zinc-800">Company name</span>
+              <span className="text-sm font-medium text-zinc-800">
+                Company name
+                <InfoTip>Must match its Dojo account.</InfoTip>
+              </span>
               <input name="legalEntityName" className={input} placeholder="Fox and Hound Ltd" />
-              <span className="text-xs text-zinc-500">Shown on the payment page and policies. Must match its Dojo account.</span>
             </label>
           </div>
           <div>

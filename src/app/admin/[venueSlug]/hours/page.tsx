@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { addOverride, saveWeeklyHours } from "./actions";
 import { OverrideFields } from "./override-form";
-import { DeleteOverrideButton } from "./delete-override-button";
+import { OverrideRow } from "./override-row";
+import type { OverrideInitial } from "./override-form";
 import { WeeklyHoursTable, type WeeklyDay } from "./weekly-hours-table";
 
 export const dynamic = "force-dynamic";
@@ -109,15 +110,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
                 </thead>
                 <tbody>
                   {upcomingOverrides.map((override) => (
-                    <tr key={override.id} className="border-b border-zinc-50 transition-colors last:border-0 hover:bg-[var(--accent-soft)]/40">
-                      <td className="px-4 py-3 font-medium text-zinc-900">{formatDateRange(override.dateFrom, override.dateTo)}</td>
-                      <td className="px-4 py-3">{overrideStatus(override)}</td>
-                      <td className="px-4 py-3">{override.startTime && override.endTime ? `${override.startTime} to ${override.endTime}` : "-"}</td>
-                      <td className="px-4 py-3 text-zinc-500">{override.note ?? "-"}</td>
-                      <td className="px-4 py-3 text-right">
-                        <DeleteOverrideButton id={override.id} venueId={venue.id} />
-                      </td>
-                    </tr>
+                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} />
                   ))}
                 </tbody>
               </table>
@@ -145,17 +138,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
               <table className="w-full text-left text-sm">
                 <tbody>
                   {pastOverrides.map((override) => (
-                    <tr key={override.id} className="border-b border-zinc-50 last:border-0">
-                      <td className="px-4 py-3 font-medium text-zinc-900">{formatDateRange(override.dateFrom, override.dateTo)}</td>
-                      <td className="px-4 py-3 text-zinc-500">{overrideStatus(override)}</td>
-                      <td className="px-4 py-3 text-zinc-500">
-                        {override.startTime && override.endTime ? `${override.startTime} to ${override.endTime}` : "-"}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-500">{override.note ?? "-"}</td>
-                      <td className="px-4 py-3 text-right">
-                        <DeleteOverrideButton id={override.id} venueId={venue.id} />
-                      </td>
-                    </tr>
+                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} muted />
                   ))}
                 </tbody>
               </table>
@@ -165,6 +148,37 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
       </section>
     </div>
   );
+}
+
+function overrideKind(override: OverrideRow): OverrideInitial["kind"] {
+  if (override.canBook) return override.mode === "PRIVATE_HIRE_ONLY" ? "private" : "hours";
+  return override.startTime && override.endTime ? "block" : "closed";
+}
+
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Changes whenever the row's values do, so an open edit form starts from the saved values again. */
+function rowKey(o: OverrideRow): string {
+  return [isoDate(o.dateFrom), isoDate(o.dateTo), o.canBook, o.mode, o.startTime, o.endTime, o.note].join("|");
+}
+
+function rowProps(override: OverrideRow, venueId: string) {
+  return {
+    id: override.id,
+    venueId,
+    dates: formatDateRange(override.dateFrom, override.dateTo),
+    status: overrideStatus(override),
+    hours: override.startTime && override.endTime ? `${override.startTime} to ${override.endTime}` : "-",
+    note: override.note,
+    initial: {
+      kind: overrideKind(override),
+      dateFrom: isoDate(override.dateFrom),
+      dateTo: isoDate(override.dateTo),
+      startTime: override.startTime,
+      endTime: override.endTime,
+      note: override.note,
+    },
+  };
 }
 
 function overrideStatus(override: OverrideRow) {

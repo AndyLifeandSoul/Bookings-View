@@ -1,24 +1,38 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
+
 import { useState } from "react";
 import { TimeFieldSelect } from "@/components/time-field-select";
 import { DateFieldSelect } from "@/components/date-field-select";
 
-type Kind = "closed" | "hours" | "private" | "block";
+export type OverrideKind = "closed" | "hours" | "private" | "block";
+type Kind = OverrideKind;
 
-const KINDS: { value: Kind; title: string; detail: string }[] = [
-  { value: "closed", title: "Closed", detail: "No bookings at all on these dates." },
-  { value: "hours", title: "Different hours", detail: "Open, but at these times instead of the usual ones. Christmas Eve, bank holidays." },
-  { value: "private", title: "Private hire only", detail: "Only private hire booking types can book, at these times." },
-  { value: "block", title: "No arrivals for part of the day", detail: "Keep the usual hours but stop guests booking to arrive between two times. Bookings that start earlier can still run through it." },
+/** An existing special date's values, to fill the fields when changing it. */
+export interface OverrideInitial {
+  kind: OverrideKind;
+  dateFrom: string;
+  dateTo: string;
+  startTime: string | null;
+  endTime: string | null;
+  note: string | null;
+}
+
+const KINDS: { value: Kind; title: string; tip?: string }[] = [
+  { value: "closed", title: "Closed" },
+  { value: "hours", title: "Different hours" },
+  { value: "private", title: "Private hire only", tip: "Only private hire booking types can book, at these times." },
+  { value: "block", title: "No arrivals for part of the day", tip: "Stops guests booking to arrive between the two times. Bookings that start earlier can still run through it." },
 ];
 
 /**
  * The fields for one special date or range, asked as a single plain choice
- * and turned into the canBook/mode/times the addOverride action reads.
+ * and turned into the canBook/mode/times the addOverride and
+ * updateOverride actions read. Pass `initial` to change an existing one.
  */
-export function OverrideFields() {
-  const [kind, setKind] = useState<Kind>("closed");
+export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) {
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? "closed");
   const needsTimes = kind !== "closed";
 
   return (
@@ -29,12 +43,14 @@ export function OverrideFields() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">From</span>
-          <DateFieldSelect name="dateFrom" />
+          <DateFieldSelect name="dateFrom" defaultValue={initial?.dateFrom} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Until</span>
-          <DateFieldSelect name="dateTo" />
-          <span className="text-xs text-zinc-500">Leave blank for a single day.</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Until
+            <InfoTip>Leave blank for a single day.</InfoTip>
+          </span>
+          <DateFieldSelect name="dateTo" defaultValue={initial && initial.dateTo !== initial.dateFrom ? initial.dateTo : undefined} />
         </div>
       </div>
 
@@ -47,8 +63,10 @@ export function OverrideFields() {
           >
             <input type="radio" name="kind" value={k.value} checked={kind === k.value} onChange={() => setKind(k.value)} className="mt-0.5 h-4 w-4" />
             <span className="flex flex-col">
-              <span className="text-sm font-semibold text-zinc-900">{k.title}</span>
-              <span className="text-xs text-zinc-500">{k.detail}</span>
+              <span className="text-sm font-semibold text-zinc-900">
+                {k.title}
+                {k.tip && <InfoTip>{k.tip}</InfoTip>}
+              </span>
             </span>
           </label>
         ))}
@@ -58,18 +76,18 @@ export function OverrideFields() {
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "No arrivals from" : "Opens"}</span>
-            <TimeFieldSelect name="startTime" optional />
+            <TimeFieldSelect name="startTime" optional defaultValue={initial?.startTime ?? undefined} />
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "Until" : "Closes"}</span>
-            <TimeFieldSelect name="endTime" optional />
+            <TimeFieldSelect name="endTime" optional defaultValue={initial?.endTime ?? undefined} />
           </div>
         </div>
       )}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-zinc-800">Note for staff</span>
-        <input type="text" name="note" placeholder={kind === "block" ? "Kitchen catch-up" : kind === "closed" ? "Staff Christmas party" : "Boxing Day"} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm" />
+        <input type="text" name="note" defaultValue={initial?.note ?? ""} placeholder={kind === "block" ? "Kitchen catch-up" : kind === "closed" ? "Staff Christmas party" : "Boxing Day"} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm" />
       </label>
     </div>
   );

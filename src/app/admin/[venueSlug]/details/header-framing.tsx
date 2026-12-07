@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useRef } from "react";
 import { DEFAULT_FRAMING, headerImageStyle, headerOverlayStyle, type HeaderFraming } from "@/lib/venues/header-style";
 
@@ -24,12 +25,14 @@ export function HeaderFramingFields({
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-zinc-800">Position the photo</span>
+        <span className="text-sm font-medium text-zinc-800">
+          Position the photo
+          <InfoTip>Drag a preview to move the photo.</InfoTip>
+        </span>
         <button type="button" onClick={() => onChange(DEFAULT_FRAMING)} className="text-xs font-medium text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-zinc-800">
           Reset
         </button>
       </div>
-      <p className="-mt-2 text-xs text-zinc-500">Drag a preview to move the photo. Both show exactly what guests see.</p>
 
       <Frame label="On a computer" aspect="1280 / 224" src={src} value={value} onMove={set} />
       <div className="w-1/2 min-w-[11rem]">

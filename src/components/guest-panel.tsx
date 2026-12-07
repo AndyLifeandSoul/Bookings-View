@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import Link from "next/link";
 import { ActionForm, type ActionResult } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -91,7 +92,10 @@ export function GuestPanel({
           <input name="allergies" defaultValue={profile.allergies} placeholder="Kept on file and shown on every booking they make" className="rounded-md border border-zinc-300 px-3 py-2 text-sm" />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Private notes</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Private notes
+            <InfoTip>Never shown to the guest.</InfoTip>
+          </span>
           <textarea
             name="staffNotes"
             rows={2}
@@ -99,7 +103,6 @@ export function GuestPanel({
             placeholder="Regular, prefers the window table. Requested a high chair last time."
             className="rounded-md border border-zinc-300 px-3 py-2 text-sm"
           />
-          <span className="text-xs text-zinc-500">Never shown to the guest.</span>
         </label>
         <div>
           <SubmitButton label="Save guest details" pendingLabel="Saving..." className={buttonStyles("secondary", "sm")} />

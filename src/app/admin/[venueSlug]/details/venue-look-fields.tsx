@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useState } from "react";
 import { DEFAULT_FRAMING, headerImageStyle, headerOverlayStyle, type HeaderFraming } from "@/lib/venues/header-style";
 import { HeaderFramingFields } from "./header-framing";
@@ -76,11 +77,13 @@ export function VenueLookFields({
             placeholder="Brunch, cocktails and late nights in Nantwich"
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm"
           />
-          <span className="text-xs text-zinc-500">One short line under your name on the booking page and in search results.</span>
         </label>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Logo</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Logo
+            <InfoTip>PNG, JPG, WEBP, GIF or SVG, up to 2MB. A transparent PNG or SVG looks best.</InfoTip>
+          </span>
           <input
             type="file"
             name="logo"
@@ -88,7 +91,6 @@ export function VenueLookFields({
             onChange={(e) => setLogoPreview(e.target.files?.[0] ?? null)}
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-sm"
           />
-          <span className="text-xs text-zinc-500">PNG, JPG, WEBP, GIF or SVG, up to 2MB. A transparent PNG or SVG looks best. Used on the booking page and every guest email.</span>
           {logoSrc && !logoPreview && (
             <label className="flex items-center gap-2 text-xs text-zinc-600">
               <input type="checkbox" name="removeLogo" checked={removeLogo} onChange={(e) => setRemoveLogo(e.target.checked)} className="h-4 w-4 rounded border-zinc-300" />
@@ -98,7 +100,10 @@ export function VenueLookFields({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Header photo</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Header photo
+            <InfoTip>At least 1600 pixels across. JPG, PNG or WEBP, up to 5MB.</InfoTip>
+          </span>
           <input
             type="file"
             name="headerImage"
@@ -109,7 +114,6 @@ export function VenueLookFields({
             }}
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-sm"
           />
-          <span className="text-xs text-zinc-500">A wide photo of the venue, at least 1600 pixels across. JPG, PNG or WEBP, up to 5MB. Without one, the top of the page uses your brand colour.</span>
           {headerSrc && !headerPreview && (
             <label className="flex items-center gap-2 text-xs text-zinc-600">
               <input type="checkbox" name="removeHeaderImage" checked={removeHeader} onChange={(e) => setRemoveHeader(e.target.checked)} className="h-4 w-4 rounded border-zinc-300" />
@@ -143,7 +147,6 @@ export function VenueLookFields({
               className="w-28 rounded-md border border-zinc-300 bg-white px-3 py-2 font-mono text-sm"
             />
           </div>
-          <span className="text-xs text-zinc-500">Buttons, the selected date and time, and email headings. Text on it switches between black and white to stay readable.</span>
         </div>
       </div>
 

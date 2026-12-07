@@ -127,11 +127,18 @@ function DAY_NAME(day: number): string {
  * and a booking that started earlier can run through it. See
  * resolveArrivalBlocks in lifeandsoul-bookings' opening-window.ts.
  */
-export async function addOverride(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
-  const venue = await resolveVenue(formData);
-  if ("error" in venue) return venue;
+type OverrideData = {
+  dateFrom: Date;
+  dateTo: Date;
+  canBook: boolean;
+  mode: "OPEN" | "PRIVATE_HIRE_ONLY";
+  startTime: string | null;
+  endTime: string | null;
+  note: string | null;
+};
 
+/** Reads and checks the special date fields, shared by adding and changing one. */
+function readOverrideForm(formData: FormData): { data: OverrideData } | { error: string } {
   const dateFromStr = composeDate(formData, "dateFrom");
   // A blank "until" means a single day.
   const dateToStr = composeDate(formData, "dateTo") || composeDate(formData, "dateFrom");
@@ -182,9 +189,31 @@ export async function addOverride(formData: FormData): Promise<ActionResult> {
   }
   // else: canBook is false and both times are blank -> whole range closed.
 
-  await prisma.openingHoursOverride.create({
-    data: { venueId: venue.id, dateFrom, dateTo, canBook, mode, startTime, endTime, note },
-  });
+  return { data: { dateFrom, dateTo, canBook, mode, startTime, endTime, note } };
+}
+
+export async function addOverride(formData: FormData): Promise<ActionResult> {
+  await requireAdminSession();
+  const venue = await resolveVenue(formData);
+  if ("error" in venue) return venue;
+  const read = readOverrideForm(formData);
+  if ("error" in read) return read;
+
+  await prisma.openingHoursOverride.create({ data: { venueId: venue.id, ...read.data } });
+  revalidatePath(`/admin/${venue.slug}/hours`);
+}
+
+/** Changes an existing special date in place (same fields as adding one). */
+export async function updateOverride(formData: FormData): Promise<ActionResult> {
+  await requireAdminSession();
+  const venue = await resolveVenue(formData);
+  if ("error" in venue) return venue;
+  const read = readOverrideForm(formData);
+  if ("error" in read) return read;
+
+  const id = String(formData.get("id") ?? "");
+  const { count } = await prisma.openingHoursOverride.updateMany({ where: { id, venueId: venue.id }, data: read.data });
+  if (count === 0) return { error: "That special date has been removed. Add it again instead." };
   revalidatePath(`/admin/${venue.slug}/hours`);
 }
 

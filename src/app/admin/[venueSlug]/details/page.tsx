@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonStyles } from "@/components/ui/button";
@@ -16,8 +17,10 @@ function Block({ title, hint, children }: { title: string; hint?: string; childr
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]">
       <div>
-        <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-        {hint && <p className="mt-0.5 text-sm text-zinc-500">{hint}</p>}
+        <h3 className="text-sm font-semibold text-zinc-900">
+          {title}
+          {hint && <InfoTip>{hint}</InfoTip>}
+        </h3>
       </div>
       {children}
     </section>
@@ -27,9 +30,11 @@ function Block({ title, hint, children }: { title: string; hint?: string; childr
 function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm font-medium text-zinc-800">{label}</span>
+      <span className="text-sm font-medium text-zinc-800">
+        {label}
+        {hint && <InfoTip>{hint}</InfoTip>}
+      </span>
       {children}
-      {hint && <span className="text-xs text-zinc-500">{hint}</span>}
     </label>
   );
 }
@@ -39,8 +44,10 @@ function Toggle({ name, label, detail, defaultChecked }: { name: string; label: 
     <label className="flex items-start gap-2.5">
       <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
       <span className="flex flex-col">
-        <span className="text-sm font-medium text-zinc-800">{label}</span>
-        {detail && <span className="text-xs text-zinc-500">{detail}</span>}
+        <span className="text-sm font-medium text-zinc-800">
+          {label}
+          {detail && <InfoTip>{detail}</InfoTip>}
+        </span>
       </span>
     </label>
   );
@@ -117,32 +124,32 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
           >
             <input type="checkbox" name="onlineBookingLive" defaultChecked={venue.onlineBookingLive} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
             <span className="flex flex-col">
-              <span className="text-sm font-semibold text-zinc-900">Taking bookings online</span>
-              <span className="text-xs text-zinc-600">
-                Untick to pause the booking page, for example while you set up or during a refit. Guests see your phone number and email instead. Staff can still add bookings in the diary.
+              <span className="text-sm font-semibold text-zinc-900">
+                Taking bookings online
+                <InfoTip>Untick to pause the booking page. Guests see your phone number and email instead. Staff can still add bookings in the diary.</InfoTip>
               </span>
             </span>
           </label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Free cancellation up to" hint="Guests cancelling earlier get an automatic refund. Later, deposits are kept. Shown in your refund policy.">
+            <Field label="Free cancellation up to" hint="Guests cancelling earlier get an automatic refund. Later, deposits are kept.">
               <span className="flex items-center gap-2">
                 <input type="number" name="refundCutoffHours" min={0} max={720} required defaultValue={venue.refundCutoffHours} className={`${input} w-24`} />
                 <span className="text-sm text-zinc-500">hours before</span>
               </span>
             </Field>
-            <Field label="Booking reference code" hint="2 to 8 letters or numbers at the start of each reference, like BBL-1042.">
+            <Field label="Booking reference code" hint="2 to 8 letters or numbers, like BBL in BBL-1042.">
               <input type="text" name="bookingCode" defaultValue={venue.bookingCode ?? ""} placeholder="BBL" className={`${input} w-32 uppercase`} />
             </Field>
-            <Field label="Most bookings arriving together" hint="Across every booking type, in any 30 minutes. Blank for no limit.">
+            <Field label="Most bookings arriving together" hint="In any 30 minutes, across every booking type. Blank for no limit.">
               <input type="number" name="maxArrivalsPer30Min" min={1} defaultValue={venue.maxArrivalsPer30Min ?? ""} placeholder="No limit" className={`${input} w-28`} />
             </Field>
-            <Field label="Most guests arriving together" hint="Covers across every booking type in any 30 minutes, to pace the kitchen. Blank for no limit.">
+            <Field label="Most guests arriving together" hint="Covers in any 30 minutes, across every booking type. Blank for no limit.">
               <input type="number" name="maxCoversPer30Min" min={1} defaultValue={venue.maxCoversPer30Min ?? ""} placeholder="No limit" className={`${input} w-28`} />
             </Field>
           </div>
         </Block>
 
-        <Block title="Contact details" hint="Shown at the bottom of the booking page and in every guest email.">
+        <Block title="Contact details">
           <Field label="Venue name">
             <input type="text" name="name" required defaultValue={venue.name} className={input} />
           </Field>
@@ -165,9 +172,9 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
         </Block>
 
         {isOwner && (
-          <Block title="Card payments" hint="Only owners see this. Which Dojo account takes this venue's payments.">
+          <Block title="Card payments">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Company name" hint="Shown on the payment page and policies. Must match the Dojo account.">
+              <Field label="Company name" hint="Must match the Dojo account.">
                 <input type="text" name="legalEntityName" defaultValue={venue.legalEntityName ?? ""} className={input} />
               </Field>
               <Field label="Dojo account">
@@ -208,27 +215,27 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
           />
         </Block>
 
-        <Block title="Notifications" hint="Emails to your team when guests book online. Bookings staff add in the diary don't send these.">
+        <Block title="Notifications" hint="Only for online bookings. Bookings staff add in the diary don't send these.">
           <Field label="Send them to" hint={`Leave blank to use ${venue.email ?? "the venue email"}.`}>
             <input type="email" name="notificationEmail" defaultValue={venue.notificationEmail ?? ""} placeholder={venue.email ?? "manager@venuename.co.uk"} className={input} />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Toggle name="notifyOnNewBooking" label="New bookings" detail="Once paid, for bookings that take payment." defaultChecked={venue.notifyOnNewBooking} />
-            <Toggle name="notifyOnEnquiry" label="New enquiries" detail="Big groups and private hire waiting for you." defaultChecked={venue.notifyOnEnquiry} />
-            <Toggle name="notifyOnCancellation" label="Cancellations" detail="When a guest cancels online." defaultChecked={venue.notifyOnCancellation} />
-            <Toggle name="dailyDigest" label="Morning summary" detail="Today's bookings, covers, occasions and allergies, every morning." defaultChecked={venue.dailyDigest} />
+            <Toggle name="notifyOnNewBooking" label="New bookings" detail="Sent once paid, for bookings that take payment." defaultChecked={venue.notifyOnNewBooking} />
+            <Toggle name="notifyOnEnquiry" label="New enquiries" defaultChecked={venue.notifyOnEnquiry} />
+            <Toggle name="notifyOnCancellation" label="Cancellations" defaultChecked={venue.notifyOnCancellation} />
+            <Toggle name="dailyDigest" label="Morning summary" defaultChecked={venue.dailyDigest} />
           </div>
         </Block>
 
         <Block title="Reviews and tracking">
-          <Field label="Google review link" hint="The thank-you email the day after a visit asks guests to leave a review here.">
+          <Field label="Google review link" hint="The thank-you email the day after a visit links here.">
             <input type="url" name="googleReviewUrl" defaultValue={venue.googleReviewUrl ?? ""} placeholder="https://g.page/r/..." className={input} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Google Analytics 4 ID" hint="Counts visits and completed bookings. Looks like G-XXXXXXX.">
+            <Field label="Google Analytics 4 ID" hint="Looks like G-XXXXXXX.">
               <input type="text" name="ga4MeasurementId" defaultValue={venue.ga4MeasurementId ?? ""} placeholder="G-XXXXXXXXXX" className={`${input} font-mono uppercase`} />
             </Field>
-            <Field label="Meta pixel ID" hint="For Instagram and Facebook ads. Numbers only.">
+            <Field label="Meta pixel ID" hint="Numbers only.">
               <input type="text" name="metaPixelId" inputMode="numeric" defaultValue={venue.metaPixelId ?? ""} placeholder="123456789012345" className={`${input} font-mono`} />
             </Field>
           </div>

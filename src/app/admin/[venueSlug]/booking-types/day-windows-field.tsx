@@ -128,11 +128,6 @@ export function DayWindowsField({
           );
         })}
       </div>
-      <p className="text-xs text-zinc-500">
-        Leave the times blank to take bookings across that day&apos;s opening hours. Set them when this type only runs
-        part of the day, for example brunch arrivals 12:00 to 14:30. A last arrival earlier than the first means it
-        runs past midnight.
-      </p>
     </div>
   );
 }

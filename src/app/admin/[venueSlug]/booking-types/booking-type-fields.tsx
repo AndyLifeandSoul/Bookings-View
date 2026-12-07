@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BookingType } from "@/generated/prisma";
 import { SubmitButton } from "@/components/submit-button";
@@ -234,7 +235,6 @@ export function BookingTypeFields({
                 }`}
               >
                 <span className="text-sm font-semibold">{p.label}</span>
-                <span className={`text-xs ${on ? "" : "text-zinc-500"}`}>{p.blurb}</span>
               </button>
             );
           })}
@@ -272,8 +272,10 @@ function Section({ title, hint, hidden, children }: { title: string; hint?: stri
   return (
     <section hidden={hidden} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]">
       <div>
-        <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
-        {hint && <p className="mt-0.5 text-sm text-zinc-500">{hint}</p>}
+        <h3 className="text-sm font-semibold text-zinc-900">
+          {title}
+          {hint && <InfoTip>{hint}</InfoTip>}
+        </h3>
       </div>
       {children}
     </section>
@@ -283,9 +285,11 @@ function Section({ title, hint, hidden, children }: { title: string; hint?: stri
 function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
-      <span className="text-sm font-medium text-zinc-800">{label}</span>
+      <span className="text-sm font-medium text-zinc-800">
+        {label}
+        {hint && <InfoTip>{hint}</InfoTip>}
+      </span>
       {children}
-      {hint && <span className="text-xs text-zinc-500">{hint}</span>}
     </label>
   );
 }
@@ -313,8 +317,10 @@ function Choice({
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="mt-0.5 h-4 w-4" />
       <span className="flex flex-col">
-        <span className="text-sm font-medium text-zinc-900">{title}</span>
-        {detail && <span className="text-xs text-zinc-500">{detail}</span>}
+        <span className="text-sm font-medium text-zinc-900">
+          {title}
+          {detail && <InfoTip>{detail}</InfoTip>}
+        </span>
       </span>
     </label>
   );
@@ -399,7 +405,7 @@ function FormBody({
 
       <div className="flex min-w-0 flex-col gap-5">
         <Section title="The basics">
-          <Field label="Name" hint="What customers see when they choose how to book.">
+          <Field label="Name">
             <input
               type="text"
               name="name"
@@ -409,14 +415,13 @@ function FormBody({
               className={`${inputClass} sm:max-w-md`}
             />
           </Field>
-          <Field label="Short description (optional)" hint="Shown under the name on the booking page.">
+          <Field label="Short description (optional)">
             <textarea name="description" defaultValue={initial.description} rows={2} className={inputClass} />
           </Field>
           <label className="flex items-start gap-2.5">
             <input type="checkbox" name="active" defaultChecked={initial.active} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
             <span className="flex flex-col">
               <span className="text-sm font-medium text-zinc-800">Show on the booking page</span>
-              <span className="text-xs text-zinc-500">Untick to hide it from customers without deleting it.</span>
             </span>
           </label>
           <label className="flex items-start gap-2.5">
@@ -427,11 +432,8 @@ function FormBody({
               className="mt-0.5 h-4 w-4 rounded border-zinc-300"
             />
             <span className="flex flex-col">
-              <span className="text-sm font-medium text-zinc-800">This is private hire</span>
-              <span className="text-xs text-zinc-500">
-                Ignores the venue&apos;s opening hours: set the days and times below and it can be booked then, even when the
-                venue is normally shut. Only a Special Date closed all day stops it. Without times below it follows opening
-                hours. Leave unticked for everyday bookings.
+              <span className="text-sm font-medium text-zinc-800">This is private hire
+                <InfoTip>Ignores the venue&apos;s opening hours: it can be booked on the days and times set below, even when the venue is shut. Only a special date closed all day stops it. Without times below, it follows opening hours.</InfoTip>
               </span>
             </span>
           </label>
@@ -443,8 +445,9 @@ function FormBody({
               className="mt-0.5 h-4 w-4 rounded border-zinc-300"
             />
             <span className="flex flex-col">
-              <span className="text-sm font-medium text-zinc-800">Over 18s only</span>
-              <span className="text-xs text-zinc-500">Guests confirm everyone in their group is 18 or over, and are reminded to bring ID.</span>
+              <span className="text-sm font-medium text-zinc-800">Over 18s only
+                <InfoTip>Guests confirm everyone in their group is 18 or over, and are reminded to bring ID.</InfoTip>
+              </span>
             </span>
           </label>
         </Section>
@@ -468,7 +471,6 @@ function FormBody({
               checked={capacityMode === "TABLES"}
               onChange={() => setCapacityMode("TABLES")}
               title="Tables"
-              detail="Each booking gets a table. The usual choice."
             />
             <Choice
               name="capacityMode"
@@ -476,7 +478,7 @@ function FormBody({
               checked={capacityMode === "TICKETED"}
               onChange={() => setCapacityMode("TICKETED")}
               title="Places per session"
-              detail="Sold by headcount up to a limit, no tables: masterclasses, quiz nights, events. Set a price per guest under Payment."
+              detail="Sold by headcount up to a limit, no tables. Set a price per guest under Payment."
             />
             <div hidden={capacityMode !== "TICKETED"} className="ml-1">
               <Field label="Places per session">
@@ -495,7 +497,6 @@ function FormBody({
             />
             <span className="flex flex-col">
               <span className="text-sm font-medium text-zinc-800">They keep the table until closing time</span>
-              <span className="text-xs text-zinc-500">For nights out where the table is theirs for the rest of the night.</span>
             </span>
           </label>
 
@@ -511,7 +512,7 @@ function FormBody({
                   ))}
                 </select>
               </Field>
-              <Field label="Longest stay">
+              <Field label="Longest stay" hint="Set both the same for a fixed length. If they differ, the guest picks how long when booking.">
                 <select name="maxDurationMinutes" defaultValue={initial.maxDurationMinutes} className={selectClass}>
                   {durations.map((m) => (
                     <option key={m} value={m}>
@@ -521,26 +522,22 @@ function FormBody({
                 </select>
               </Field>
             </div>
-            <span className="text-xs text-zinc-500">
-              Set both the same for a fixed length. If they differ, the guest picks how long they want when booking.
-            </span>
           </div>
         </Section>
 
-        <Section title="When people can book" hint="Tick the days this runs. Times are optional.">
+        <Section title="When people can book" hint="Leave the times blank to take bookings across that day's opening hours. A last arrival earlier than the first runs past midnight.">
           <DayWindowsField selectedDays={initial.availableDaysOfWeek} dayWindows={initial.dayWindows} />
           <label className="flex items-start gap-2.5">
             <input type="checkbox" name="openOnSpecialDates" defaultChecked={initial.openOnSpecialDates} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
             <span className="flex flex-col">
-              <span className="text-sm font-medium text-zinc-800">Also open on the venue&apos;s special dates</span>
-              <span className="text-xs text-zinc-500">
-                When a Special Date opens the venue on a day not ticked above (Christmas week, say), this can be booked that day too, within the times above. Untick for things that only run at set times, like brunch.
+              <span className="text-sm font-medium text-zinc-800">Also open on the venue&apos;s special dates
+                <InfoTip>When a special date opens the venue on a day not ticked above, this can be booked that day too, within the times above. Untick for things that only run at set times, like brunch.</InfoTip>
               </span>
             </span>
           </label>
           <Field
             label="Stop taking bookings"
-            hint="Counted in whole days. With 2 days, Saturday can be booked up to the end of Thursday, whatever time the table is for. For a cut-off in hours, use Minimum notice. Applies to online bookings; staff can still add them in the diary."
+            hint="Whole days. With 2 days, Saturday can be booked until the end of Thursday. For a cut-off in hours, use Minimum notice. Online bookings only."
           >
             <select name="bookingCutoffDays" defaultValue={initial.bookingCutoffDays ?? ""} className={`${selectClass} w-fit`}>
               <option value="">Right up until they arrive</option>
@@ -556,7 +553,7 @@ function FormBody({
             </select>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Minimum notice" hint="Online bookings must be made at least this long before arrival.">
+            <Field label="Minimum notice" hint="Online bookings only.">
               <select name="minLeadMinutes" defaultValue={initial.minLeadMinutes ?? ""} className={`${selectClass} w-fit`}>
                 <option value="">None, book right up to the time</option>
                 {withCurrent([30, 60, 120, 180, 360, 720, 1440, 2880], initial.minLeadMinutes).map((m) => (
@@ -566,7 +563,7 @@ function FormBody({
                 ))}
               </select>
             </Field>
-            <Field label="Open for bookings" hint="How far ahead guests can book online.">
+            <Field label="Open for bookings">
               <select name="maxDaysAhead" defaultValue={initial.maxDaysAhead ?? ""} className={`${selectClass} w-fit`}>
                 <option value="">Any time ahead</option>
                 {withCurrent([7, 14, 30, 60, 90, 180, 365], initial.maxDaysAhead).map((d) => (
@@ -581,7 +578,6 @@ function FormBody({
             <input type="checkbox" name="waitlistEnabled" defaultChecked={initial.waitlistEnabled} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
             <span className="flex flex-col">
               <span className="text-sm font-medium text-zinc-800">Offer a waitlist when it&apos;s full</span>
-              <span className="text-xs text-zinc-500">Guests leave their details; we email them automatically if a time frees up.</span>
             </span>
           </label>
         </Section>
@@ -591,9 +587,9 @@ function FormBody({
             <p className="text-sm text-zinc-500">No areas set up for this venue yet, so any table can be used. Add areas under Tables.</p>
           ) : (
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-zinc-800">Areas</span>
-              <span className="-mt-1 text-xs text-zinc-500">
-                Tick the areas this can use, or leave them all unticked to use any area. Lower numbers fill first.
+              <span className="text-sm font-medium text-zinc-800">
+                Areas
+                <InfoTip>Leave them all unticked to use any area. Lower fill order numbers fill first.</InfoTip>
               </span>
               <div className="flex flex-col divide-y divide-zinc-100 rounded-lg border border-zinc-200">
                 {areas.map((area) => (
@@ -629,7 +625,6 @@ function FormBody({
               checked={fillMode === "PER_BOOKING"}
               onChange={() => setFillMode("PER_BOOKING")}
               title="Just enough tables for the group"
-              detail="The usual choice for food and drinks tables."
             />
             <Choice
               name="tableFillMode"
@@ -637,7 +632,7 @@ function FormBody({
               checked={fillMode === "WHOLE_AREA"}
               onChange={() => setFillMode("WHOLE_AREA")}
               title="A whole area"
-              detail="Every table in one area is held for the booking. Staff choose which area."
+              detail="Staff choose which area."
             />
             <Choice
               name="tableFillMode"
@@ -645,7 +640,6 @@ function FormBody({
               checked={fillMode === "WHOLE_VENUE"}
               onChange={() => setFillMode("WHOLE_VENUE")}
               title="The whole venue"
-              detail="Every table is held, so nobody else can book that time."
             />
           </div>
         </Section>
@@ -661,7 +655,7 @@ function FormBody({
               checked={depositType === "CARD"}
               onChange={() => setDepositType("CARD")}
               title="Card guarantee"
-              detail="Guests save a card, nothing is charged. You can charge a no-show or late-cancel fee once."
+              detail="Nothing is charged when booking. You can charge a no-show or late-cancel fee once."
             />
             <div hidden={depositType !== "CARD"} className="ml-1 mt-1 flex flex-wrap items-end gap-3">
               <Field label="No-show fee">
@@ -708,7 +702,10 @@ function FormBody({
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-zinc-800">Minimum spend</span>
+            <span className="text-sm font-medium text-zinc-800">
+              Minimum spend
+              <InfoTip>Shown to guests when they book.</InfoTip>
+            </span>
             <div className="flex flex-wrap items-end gap-3">
               <span className="flex items-center gap-1.5">
                 <span className="text-sm text-zinc-500">£</span>
@@ -723,7 +720,6 @@ function FormBody({
                 take it up front as credit
               </label>
             </div>
-            <span className="text-xs text-zinc-500">Shown to guests when they book. For booths and VIP tables.</span>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -750,12 +746,11 @@ function FormBody({
               checked={preOrderMode === "inFull"}
               onChange={() => setPreOrderMode("inFull")}
               title="Choose from a menu and pay in full when booking"
-              detail="The booking only confirms once the payment goes through."
             />
             <div hidden={preOrderMode === "none"} className="ml-1 mt-1 flex flex-col gap-3">
               <Field
                 label="Menu"
-                hint={menus.length === 0 ? "No menus yet. Build one under Menus first." : "Menus are shared, so several booking types can use the same one."}
+                hint={menus.length === 0 ? "No menus yet. Build one under Menus first." : undefined}
               >
                 <select name="preOrderMenuId" defaultValue={initial.preOrderMenuId} className={`${selectClass} sm:max-w-xs`}>
                   <option value="">Choose a menu</option>
@@ -778,7 +773,7 @@ function FormBody({
                       className={`${inputClass} w-24`}
                     />
                   </Field>
-                  <Field label="At most">
+                  <Field label="At most" hint="For bottomless brunch, set both to 1. Blank for no limit.">
                     <input
                       type="number"
                       name="preOrderMaxItemsPerPerson"
@@ -790,7 +785,6 @@ function FormBody({
                   </Field>
                   <span className="pb-2 text-sm text-zinc-500">items per guest</span>
                 </div>
-                <span className="text-xs text-zinc-500">For bottomless brunch, set both to 1. Leave blank for no limit.</span>
               </div>
               <label className="flex items-start gap-2.5">
                 <input
@@ -801,9 +795,8 @@ function FormBody({
                   className="mt-0.5 h-4 w-4 rounded border-zinc-300"
                 />
                 <span className="flex flex-col">
-                  <span className="text-sm font-medium text-zinc-800">Each guest picks their own food</span>
-                  <span className="text-xs text-zinc-500">
-                    For Christmas parties and big groups: the organiser books, then shares a link so everyone chooses. Food is paid on the night.
+                  <span className="text-sm font-medium text-zinc-800">Each guest picks their own food
+                    <InfoTip>The organiser books, then shares a link so everyone chooses. Food is paid on the night.</InfoTip>
                   </span>
                 </span>
               </label>
@@ -823,7 +816,7 @@ function FormBody({
           </div>
         </Section>
 
-        <Section title="Extras" hint="Optional add-ons guests can choose when booking this.">
+        <Section title="Extras">
           {addOns.length === 0 ? (
             <p className="text-sm text-zinc-500">No extras set up yet. Add things like prosecco on arrival or a birthday cake under Settings, Extras.</p>
           ) : (
@@ -851,7 +844,6 @@ function FormBody({
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-zinc-900">More settings</span>
-              <span className="text-sm text-zinc-500">Start time gaps, enquiries, date exceptions and diary colour.</span>
             </span>
             <span className="text-zinc-400 transition-transform group-open:rotate-180" aria-hidden="true">
               ▾
@@ -859,7 +851,7 @@ function FormBody({
           </summary>
           <div className="flex flex-col gap-5 border-t border-zinc-100 px-5 py-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Offer start times every" hint="15 minutes gives 18:00, 18:15, 18:30 and so on.">
+              <Field label="Offer start times every">
                 <select name="startTimeStepMinutes" defaultValue={initial.startTimeStepMinutes} className={`${selectClass} w-fit`}>
                   {withCurrent([5, 10, 15, 20, 30, 60], initial.startTimeStepMinutes).map((m) => (
                     <option key={m} value={m}>
@@ -868,7 +860,7 @@ function FormBody({
                   ))}
                 </select>
               </Field>
-              <Field label="Length choices go up in" hint="Only matters when the shortest and longest stay differ.">
+              <Field label="Length choices go up in">
                 <select name="durationStepMinutes" defaultValue={initial.durationStepMinutes} className={`${selectClass} w-fit`}>
                   {withCurrent([5, 10, 15, 30, 60], initial.durationStepMinutes).map((m) => (
                     <option key={m} value={m}>
@@ -877,7 +869,7 @@ function FormBody({
                   ))}
                 </select>
               </Field>
-              <Field label="Reset time after each booking" hint="Keeps the table free this long after a booking ends.">
+              <Field label="Reset time after each booking">
                 <select name="bufferMinutes" defaultValue={initial.bufferMinutes} className={`${selectClass} w-fit`}>
                   {withCurrent([0, 5, 10, 15, 20, 30, 45, 60], initial.bufferMinutes).map((m) => (
                     <option key={m} value={m}>
@@ -937,7 +929,7 @@ function FormBody({
                   ))}
                 </select>
               </Field>
-              <Field label="Most guests arriving together" hint="Caps guests starting in any window, to pace the kitchen. Blank for no cap.">
+              <Field label="Most guests arriving together" hint="Blank for no cap.">
                 <span className="flex items-center gap-1.5">
                   <input type="number" name="maxCoversPerInterval" min={1} defaultValue={initial.maxCoversPerInterval ?? ""} placeholder="No cap" className={`${inputClass} w-24`} />
                   <span className="text-sm text-zinc-500">per</span>
@@ -950,15 +942,15 @@ function FormBody({
                   </select>
                 </span>
               </Field>
-              <Field label="Position in the list" hint="Lower numbers show first on the booking page.">
+              <Field label="Position in the list" hint="Lower numbers show first.">
                 <input type="number" name="sortOrder" defaultValue={initial.sortOrder} className={`${inputClass} w-24`} />
               </Field>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-zinc-800">Date exceptions</span>
-              <span className="-mt-1 text-xs text-zinc-500">
-                Open or close this on particular dates, whatever the ticked days say. Lower rows win where two overlap.
+              <span className="text-sm font-medium text-zinc-800">
+                Date exceptions
+                <InfoTip>Open or close this on particular dates, whatever the ticked days say. Lower rows win where two overlap.</InfoTip>
               </span>
               <DateOverrideField defaultRows={initial.dateOverrides} />
             </div>
@@ -974,7 +966,6 @@ function FormBody({
       <aside className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)] lg:sticky lg:top-20">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">What customers will get</h3>
-          <p className="mt-0.5 text-xs text-zinc-500">Updates as you change the form.</p>
         </div>
         <ul className="flex flex-col gap-1.5 text-sm text-zinc-700">
           {summary.lines.map((line) => (

@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { ActionForm } from "@/components/action-form";
@@ -270,7 +271,10 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
             <ActionForm action={createTableCombination} className="flex flex-col gap-3">
               <input type="hidden" name="venueId" value={venue.id} />
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-zinc-700">Tables in this combination</span>
+                <span className="text-sm font-medium text-zinc-700">
+                  Tables in this combination
+                  <InfoTip>Pick two or more. Make a separate combination for each grouping you use.</InfoTip>
+                </span>
                 <div className="rounded-md border border-zinc-300 p-2">
                   {linkPickerGroups.map((areaGroup) => (
                     <div key={areaGroup.areaName} className="mb-2 last:mb-0">
@@ -289,7 +293,6 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
                     </div>
                   ))}
                 </div>
-                <p className="text-xs text-zinc-500">Pick two or more tables. Create a separate combination for each grouping you use.</p>
               </div>
               <div>
                 <SubmitButton label="Create combination" pendingLabel="Creating…" className={buttonStyles("primary", "md")} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
+
 import { useState } from "react";
 
 const SAMPLE = { name: "Sam", venue: "", date: "Saturday 13 December 2026", time: "12:30", guests: "6", ref: "BBL-1042" };
@@ -52,9 +54,11 @@ export function EmailCopyFields({
           <input name="subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={defaults.subject} maxLength={140} className={field} />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Opening</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Opening
+            <InfoTip>Leave a blank line between paragraphs. Fill-ins: {"{name}"} {"{venue}"} {"{date}"} {"{time}"} {"{guests}"} {"{ref}"}. Leave blank for the standard wording shown in grey.</InfoTip>
+          </span>
           <textarea name="intro" rows={4} value={intro} onChange={(e) => setIntro(e.target.value)} placeholder={defaults.intro} className={field} />
-          <span className="text-xs text-zinc-500">Leave a blank line between paragraphs.</span>
         </label>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">Closing note</span>
@@ -66,11 +70,7 @@ export function EmailCopyFields({
             placeholder="Parking is free after 6pm on the High Street. Dogs are welcome on the terrace."
             className={field}
           />
-          <span className="text-xs text-zinc-500">Added after the booking details. Good for parking, dress code, what to bring.</span>
         </label>
-        <p className="text-xs text-zinc-500">
-          Fill-ins: <code>{"{name}"}</code> <code>{"{venue}"}</code> <code>{"{date}"}</code> <code>{"{time}"}</code> <code>{"{guests}"}</code> <code>{"{ref}"}</code>. Leave a box blank to use the standard wording shown in grey.
-        </p>
       </div>
 
       <div className="flex min-w-0 flex-col gap-2">

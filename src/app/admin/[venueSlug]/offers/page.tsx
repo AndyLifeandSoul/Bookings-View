@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import { TicketPercent } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
@@ -44,12 +45,17 @@ function CodeFields({ code }: { code?: Code }) {
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Code</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Code
+            <InfoTip>Letters and numbers only.</InfoTip>
+          </span>
           <input name="code" required defaultValue={code?.code ?? ""} placeholder="XMAS10" className={`${input} font-mono uppercase`} />
-          <span className="text-xs text-zinc-500">What guests type in. Letters and numbers only.</span>
         </label>
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">Takes off</span>
+          <span className="text-sm font-medium text-zinc-800">
+            Takes off
+            <InfoTip>Comes off the deposit, prepaid menu and extras paid when booking.</InfoTip>
+          </span>
           <span className="flex items-center gap-1.5">
             <input name="value" type="number" min={0} step="any" required defaultValue={code ? (code.percentOff ?? (code.amountOffPence ?? 0) / 100) : ""} className={`${input} w-24`} aria-label="Amount off" />
             <select name="kind" defaultValue={code?.amountOffPence ? "amount" : "percent"} className={input} aria-label="Percent or pounds">
@@ -57,7 +63,6 @@ function CodeFields({ code }: { code?: Code }) {
               <option value="amount">pounds off</option>
             </select>
           </span>
-          <span className="text-xs text-zinc-500">Comes off the deposit, prepaid menu and extras paid when booking.</span>
         </div>
       </div>
       <label className="flex flex-col gap-1.5">
@@ -66,7 +71,10 @@ function CodeFields({ code }: { code?: Code }) {
       </label>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-zinc-800">First booking date</span>
+          <span className="text-sm font-medium text-zinc-800">
+            First booking date
+            <InfoTip>The days the booking is for, not when it&apos;s made. Leave blank for any day.</InfoTip>
+          </span>
           <DateSelect name="validFrom" label="First booking date" defaultValue={iso(code?.validFrom ?? null)} />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -78,7 +86,6 @@ function CodeFields({ code }: { code?: Code }) {
           <input name="maxUses" type="number" min={1} defaultValue={code?.maxUses ?? ""} placeholder="No limit" className={`${input} w-28`} />
         </label>
       </div>
-      <span className="-mt-2 text-xs text-zinc-500">The dates are the days the booking is for, not when it&apos;s made. Leave blank for any day.</span>
       {code && (
         <label className="flex items-center gap-2 text-sm text-zinc-700">
           <input type="hidden" name="active" value="off" />

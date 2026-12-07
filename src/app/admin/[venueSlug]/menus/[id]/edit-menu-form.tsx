@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -74,7 +75,10 @@ export function EditMenuForm({
         </label>
 
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Max items per person (optional)</span>
+          <span className="text-sm font-medium text-zinc-700">
+            Max items per person (optional)
+            <InfoTip>For the whole party: a limit of 1 allows 4 items for a party of 4, in any combination. Blank for no limit.</InfoTip>
+          </span>
           <input
             type="number"
             name="maxItemsPerPerson"
@@ -84,16 +88,11 @@ export function EditMenuForm({
             placeholder="No limit"
             className="rounded-md border border-zinc-300 px-3 py-2"
           />
-          <p className="text-xs text-zinc-500">
-            Caps the total items a customer can pre-order for their whole party, e.g. a limit of 1 allows 4 items
-            total for a party of 4, in any combination.
-          </p>
         </label>
 
         {categories.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-700">Available categories</span>
-            <p className="text-xs text-zinc-500">Which sections this menu offers - untick any this menu shouldn&apos;t use.</p>
             <div className="flex flex-col gap-1.5 pt-1">
               {categories.map((category) => (
                 <label key={category.id} className="flex items-center gap-2 text-sm text-zinc-700">
@@ -130,11 +129,7 @@ export function EditMenuForm({
       <div className="lg:sticky lg:top-6">
         <p className="mb-2 text-xs font-medium tracking-wide text-zinc-500 uppercase">Customer preview</p>
         <MenuKioskPreview menuName={name.trim() || "Menu name"} categories={previewCategories} items={items} />
-        <p className={`mt-2 text-xs ${active ? "text-zinc-500" : "text-amber-600"}`}>
-          {active
-            ? "This is what customers see first when they open their pre-order link."
-            : "Inactive - hidden from customers until you switch this on."}
-        </p>
+        {!active && <p className="mt-2 text-xs text-amber-600">Inactive - hidden from customers until you switch this on.</p>}
       </div>
     </div>
   );

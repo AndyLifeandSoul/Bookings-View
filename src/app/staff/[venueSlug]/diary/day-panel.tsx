@@ -126,7 +126,6 @@ export function DayPanel({
             )}
           </div>
 
-          {notes.length === 0 && !adding && <p className="text-sm text-zinc-500">Nothing yet. Add live music, events, staffing or anything the team should know today.</p>}
 
           {notes.length > 0 && (
             <ul className="mt-1 flex flex-col gap-2">

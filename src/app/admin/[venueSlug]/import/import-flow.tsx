@@ -1,5 +1,7 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
+
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
@@ -101,8 +103,10 @@ export function ImportFlow({ venueSlug, venueName }: { venueSlug: string; venueN
       <Card className="p-5">
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-zinc-300 px-4 py-8 text-center hover:border-[var(--accent)]">
           <Upload className="h-6 w-6 text-zinc-400" strokeWidth={2} />
-          <span className="text-sm font-medium text-zinc-800">{fileName || "Choose a CSV file"}</span>
-          <span className="text-xs text-zinc-500">Needs at least name, date, time, guests and booking type columns.</span>
+          <span className="text-sm font-medium text-zinc-800">
+            {fileName || "Choose a CSV file"}
+            <InfoTip>Needs at least name, date, time, guests and booking type columns.</InfoTip>
+          </span>
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
         {pending && !preview && <p className="mt-3 text-sm text-zinc-500">Reading the file…</p>}
@@ -113,7 +117,6 @@ export function ImportFlow({ venueSlug, venueName }: { venueSlug: string; venueN
         <>
           <Card className="flex flex-col gap-3 p-5">
             <div className="text-sm font-semibold text-zinc-900">Booking types</div>
-            <p className="-mt-2 text-xs text-zinc-500">Match each type in the file to one of yours, or leave it out.</p>
             {preview.types.length === 0 && <p className="text-sm text-zinc-500">Nothing in this file can be imported.</p>}
             {preview.types.map((t) => (
               <label key={t.name} className="flex flex-wrap items-center justify-between gap-2 text-sm">

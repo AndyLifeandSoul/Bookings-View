@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoTip } from "@/components/ui/info-tip";
 import { useRef, useState } from "react";
 import { TimeSelect } from "@/components/time-select";
 import { DateSelect } from "@/components/date-select";
@@ -45,12 +46,6 @@ export function DateOverrideField({ defaultRows }: { defaultRows: DateOverrideRo
 
   return (
     <div className="flex flex-col gap-2">
-      {rows.length === 0 && (
-        <p className="text-xs text-zinc-500">
-          None yet. Use these for one-off changes, like closing this type over Christmas or opening it on a bank
-          holiday Monday.
-        </p>
-      )}
       {rows.map((row, i) => (
         <div key={row.key} className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-700">
@@ -93,7 +88,7 @@ export function DateOverrideField({ defaultRows }: { defaultRows: DateOverrideRo
               onChange={(v) => update(row.key, { endTime: v })}
               label={`Exception ${i + 1} end time`}
             />
-            <span className="text-xs text-zinc-400">blank = all day</span>
+            <InfoTip>Leave the times blank for all day.</InfoTip>
           </div>
           <div className="flex items-center gap-2">
             <input

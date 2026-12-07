@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import Link from "next/link";
 import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db/client";
@@ -92,9 +93,9 @@ export default async function GoLivePage({ params }: { params: Promise<{ venueSl
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 text-sm font-medium text-zinc-900">
                 {item.label}
+                {item.detail && <InfoTip>{item.detail}</InfoTip>}
                 {!item.required && <span className="text-xs font-normal text-zinc-400">Recommended</span>}
               </span>
-              <span className="block text-xs text-zinc-500">{item.detail}</span>
             </span>
             {!item.done && <span className="text-sm font-medium text-[var(--accent)]">Set up</span>}
           </Link>

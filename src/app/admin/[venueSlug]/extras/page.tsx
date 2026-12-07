@@ -1,3 +1,4 @@
+import { InfoTip } from "@/components/ui/info-tip";
 import { Gift } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
@@ -75,7 +76,10 @@ function ExtraFields({ extra, types }: { extra?: Extra; types: { id: string; nam
       </label>
       {types.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-sm font-medium text-zinc-800">Offered with</legend>
+          <legend className="text-sm font-medium text-zinc-800">
+            Offered with
+            <InfoTip>Tick none to offer it with every booking type.</InfoTip>
+          </legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {types.map((t) => (
               <label key={t.id} className="flex items-center gap-2 text-sm text-zinc-700">
@@ -84,11 +88,13 @@ function ExtraFields({ extra, types }: { extra?: Extra; types: { id: string; nam
               </label>
             ))}
           </div>
-          <span className="text-xs text-zinc-500">Tick none to offer it with every booking type.</span>
         </fieldset>
       )}
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium text-zinc-800">When it&apos;s offered</legend>
+        <legend className="text-sm font-medium text-zinc-800">
+          When it&apos;s offered
+          <InfoTip>Tick no days for every day. Leave both times blank for any time. Times are when the booking starts.</InfoTip>
+        </legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {DAYS.map((d) => (
             <label key={d.dow} className="flex items-center gap-2 text-sm text-zinc-700">
@@ -109,9 +115,6 @@ function ExtraFields({ extra, types }: { extra?: Extra; types: { id: string; nam
           <span>until</span>
           <input type="time" name="availableUntil" step={900} defaultValue={extra?.availableUntil ?? ""} className={input} aria-label="Offered for bookings starting until" />
         </div>
-        <span className="text-xs text-zinc-500">
-          Tick no days for every day. Leave both times blank for any time. Times are when the booking starts, so 17:00 to 20:00 includes a table sitting down at 20:00.
-        </span>
       </fieldset>
       {extra && (
         <label className="flex items-center gap-2 text-sm text-zinc-700">
