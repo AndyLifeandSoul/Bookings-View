@@ -199,6 +199,7 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
   const get = (r: string[], f: string) => (ix[f] != null ? (r[ix[f]] ?? "").trim() : "");
   const dateStrRaw = (r: string[]) => parseDate(get(r, "date"));
 
+  const generatedRef = new Set<number>();
   const rows = body.map((r, i): ImportRow => {
     const fileRef = get(r, "ref") || null;
     // A booking with no guest name still holds a table, so it comes across
@@ -228,6 +229,7 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
     // guest emails off a booking the other system is already emailing about
     // (see guestEmailsHandledElsewhere). Stable, so a re-import matches.
     const ref = fileRef ?? (dateStrRaw(r) ? `DMN-${shortHash([name, get(r, "email"), get(r, "date"), get(r, "time")].join("|").toLowerCase())}` : null);
+    if (!fileRef && ref) generatedRef.add(i);
     const sourceRaw = get(r, "source");
     const createdBy = get(r, "createdBy") || null;
     const online = /website|online|widget|google|instagram|facebook/i.test(sourceRaw);
@@ -276,6 +278,17 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
       minSpendPence: money(get(r, "minSpend")),
       skip,
     };
+  });
+  // Two bookings with the same name, email, date and time (one guest booking
+  // two tables, say) would get the same generated ref, and the second would
+  // be dropped as "already imported". The first keeps the plain ref, so a
+  // file imported before this still matches; repeats get -2, -3 and so on.
+  const seen = new Map<string, number>();
+  rows.forEach((row, i) => {
+    if (!row.ref || !generatedRef.has(i)) return;
+    const n = (seen.get(row.ref) ?? 0) + 1;
+    seen.set(row.ref, n);
+    if (n > 1) row.ref = `${row.ref}-${n}`;
   });
   return { rows, problems };
 }

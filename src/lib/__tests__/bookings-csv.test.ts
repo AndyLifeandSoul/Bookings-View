@@ -48,4 +48,11 @@ describe("DesignMyNight enquiries and nameless bookings", () => {
     const r = readBookingsCsv(`${HEAD}\n2026-12-20,19:00,12,,,,Complete`, "2026-12-03");
     expect(r.rows[0]).toMatchObject({ name: "No name given", skip: null, status: "CONFIRMED" });
   });
+  it("keeps two bookings by the same guest at the same time apart", () => {
+    const r = readBookingsCsv(`${HEAD}\n2026-12-11,14:00,6,Pen,J,p@j.com,Complete\n2026-12-11,14:00,5,Pen,J,p@j.com,Complete\n2026-12-12,14:00,5,Pen,J,p@j.com,Complete`, "2026-12-03");
+    const [a, b, c] = r.rows.map((x) => x.ref!);
+    expect(b).toBe(`${a}-2`);
+    expect(c).not.toContain("-2");
+    expect(a).toMatch(/^DMN-[^-]+$/);
+  });
 });
