@@ -116,7 +116,7 @@ export function DiaryGrid({
   isToday: boolean;
   /** This diary is yesterday's: after midnight its late bookings are still running, so the now line shows there (at 24:30 and so on). */
   isLastNight?: boolean;
-  /** Parts of the day blocked in Admin (special dates), shaded so staff don't book into them by hand. */
+  /** No-arrivals times set in Admin (special dates), marked so staff don't seat new arrivals in them by hand. */
   blocks?: DayBlock[];
 }) {
   const router = useRouter();
@@ -475,7 +475,7 @@ export function DiaryGrid({
               {visibleBlocks.map((b, i) => (
                 <span
                   key={`bh${i}`}
-                  title={`No online bookings: ${b.label}`}
+                  title={b.label}
                   className="absolute inset-y-1 flex items-center justify-center overflow-hidden rounded bg-rose-100 px-1 text-[10px] font-semibold text-rose-700"
                   style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
                 >
@@ -526,7 +526,7 @@ export function DiaryGrid({
                     <div
                       key={`b${i}`}
                       aria-hidden
-                      className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,rgb(244_63_94/0.10)_0_6px,transparent_6px_12px)]"
+                      className="absolute inset-y-0 border-x border-dashed border-rose-300 bg-rose-50/50"
                       style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
                     />
                   ))}

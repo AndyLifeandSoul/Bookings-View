@@ -17,12 +17,12 @@ import { clock } from "@/lib/time/clock";
 
 export interface DayNotice {
   kind: "closed" | "hours" | "private" | "block" | "type-closed" | "type-open" | "area-closed";
-  /** One line for people, e.g. "No online bookings 18:30 to 19:15". */
+  /** One line for people, e.g. "No online arrivals 18:30 to 19:15". */
   title: string;
   note: string | null;
 }
 
-/** A blocked part of the day, to shade on the diary grid. Minutes since midnight; end can pass 1440. */
+/** A no-arrivals part of the day, to mark on the diary grid. Minutes since midnight; end can pass 1440. */
 export interface DayBlock {
   startMinutes: number;
   endMinutes: number;
@@ -55,8 +55,8 @@ export async function getDayNotices(venueId: string, date: Date): Promise<{ noti
     if (!o.canBook && !(o.startTime && o.endTime)) {
       notices.push({ kind: "closed", title: "Closed all day for online bookings", note });
     } else if (!o.canBook && o.startTime && o.endTime) {
-      notices.push({ kind: "block", title: `No online bookings ${clock(o.startTime)} to ${clock(o.endTime)}`, note });
-      blocks.push({ ...span(o.startTime, o.endTime), label: note ?? "Blocked" });
+      notices.push({ kind: "block", title: `No online arrivals ${clock(o.startTime)} to ${clock(o.endTime)}`, note });
+      blocks.push({ ...span(o.startTime, o.endTime), label: note ? `No arrivals: ${note}` : "No arrivals" });
     } else if (o.startTime && o.endTime) {
       const times = `${clock(o.startTime)} to ${clock(o.endTime)}`;
       notices.push(

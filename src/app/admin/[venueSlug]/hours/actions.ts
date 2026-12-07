@@ -121,12 +121,11 @@ function DAY_NAME(day: number): string {
  * "Can book" checked = special/altered hours for the whole [dateFrom,
  * dateTo] range, replacing the normal weekly hours, start/end time
  * required. "Can book" unchecked with both times blank = the whole range
- * closed outright. "Can book" unchecked with both times filled = a
- * partial-day block *within* an otherwise-open range (a private event
- * 14:00-18:00 while the rest of the day stays bookable), this is the
- * "keep partial-day blocking too" case, so unlike the old exception form,
- * unchecking "Can book" here doesn't grey the time fields out, it just
- * changes what they mean.
+ * closed outright. "Can book" unchecked with both times filled = no
+ * arrivals between those times (Andy, 7 Dec 2026: "it should only be for
+ * arrivals between those times nothing else"), the hours stay as they are
+ * and a booking that started earlier can run through it. See
+ * resolveArrivalBlocks in lifeandsoul-bookings' opening-window.ts.
  */
 export async function addOverride(formData: FormData): Promise<ActionResult> {
   await requireAdminSession();
@@ -169,14 +168,14 @@ export async function addOverride(formData: FormData): Promise<ActionResult> {
     startTime = startTimeRaw;
     endTime = endTimeRaw;
   } else if (hasStart || hasEnd) {
-    // Partial-day block: both-or-neither, and (unlike special hours) never
-    // allowed to wrap past midnight, it's a carve-out *within* a day's
-    // existing window, not a closing time.
+    // No-arrivals time: both-or-neither, and (unlike special hours) never
+    // allowed to wrap past midnight, it sits within a day's hours, it isn't
+    // a closing time.
     if (!TIME_RE.test(startTimeRaw) || !TIME_RE.test(endTimeRaw)) {
-      return { error: "Choose when the blocked time starts and ends." };
+      return { error: "Choose when the no-arrivals time starts and ends." };
     }
     if (endTimeRaw <= startTimeRaw) {
-      return { error: "A blocked period's end time must be after its start time." };
+      return { error: "The no-arrivals time must end after it starts." };
     }
     startTime = startTimeRaw;
     endTime = endTimeRaw;

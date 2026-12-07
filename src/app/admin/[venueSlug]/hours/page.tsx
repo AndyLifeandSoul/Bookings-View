@@ -91,7 +91,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
       <section>
         <h2 className="text-base font-semibold tracking-tight text-zinc-900">Special dates</h2>
         <p className="mt-1 text-sm text-zinc-500">
-          Closures, different hours on holidays, private hire days, or a few hours blocked for an event. These win over the weekly hours.
+          Closures, different hours on holidays, private hire days, or no arrivals for part of a day. These win over the weekly hours.
         </p>
 
         {upcomingOverrides.length > 0 && (
@@ -175,7 +175,7 @@ function overrideStatus(override: OverrideRow) {
       <Badge variant="success">Different hours</Badge>
     );
   }
-  if (override.startTime && override.endTime) return <Badge variant="danger">Blocked part of the day</Badge>;
+  if (override.startTime && override.endTime) return <Badge variant="danger">No arrivals for part of the day</Badge>;
   return <Badge variant="danger">Closed</Badge>;
 }
 

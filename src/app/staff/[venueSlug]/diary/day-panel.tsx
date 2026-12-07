@@ -100,7 +100,7 @@ export function DayPanel({
             );
           })}
           <li className="pl-6 text-xs text-zinc-500">
-            Set in Admin under special dates. Staff can still add bookings by hand at these times.
+            Set in Admin under special dates. Staff can still add bookings by hand, so check before seating new arrivals in these times.
             {adminHref && (
               <>
                 {" "}

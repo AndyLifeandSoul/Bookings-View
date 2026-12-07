@@ -10,7 +10,7 @@ const KINDS: { value: Kind; title: string; detail: string }[] = [
   { value: "closed", title: "Closed", detail: "No bookings at all on these dates." },
   { value: "hours", title: "Different hours", detail: "Open, but at these times instead of the usual ones. Christmas Eve, bank holidays." },
   { value: "private", title: "Private hire only", detail: "Only private hire booking types can book, at these times." },
-  { value: "block", title: "Block part of the day", detail: "Keep the usual hours but stop bookings between two times, for a private event." },
+  { value: "block", title: "No arrivals for part of the day", detail: "Keep the usual hours but stop guests booking to arrive between two times. Bookings that start earlier can still run through it." },
 ];
 
 /**
@@ -57,7 +57,7 @@ export function OverrideFields() {
       {needsTimes && (
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "Blocked from" : "Opens"}</span>
+            <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "No arrivals from" : "Opens"}</span>
             <TimeFieldSelect name="startTime" optional />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -69,7 +69,7 @@ export function OverrideFields() {
 
       <label className="flex flex-col gap-1.5">
         <span className="text-sm font-medium text-zinc-800">Note for staff</span>
-        <input type="text" name="note" placeholder={kind === "block" ? "Smith wedding" : kind === "closed" ? "Staff Christmas party" : "Boxing Day"} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm" />
+        <input type="text" name="note" placeholder={kind === "block" ? "Kitchen catch-up" : kind === "closed" ? "Staff Christmas party" : "Boxing Day"} className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm" />
       </label>
     </div>
   );

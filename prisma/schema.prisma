@@ -274,11 +274,11 @@ model OpeningHours {
 ///      canBook=true row for the date, the normal weekly hours apply
 ///      unchanged. This is the old isClosed=false exception.
 ///   3. Any applicable row(s) with canBook=false and startTime/endTime
-///      both set then carve that window out of whatever's left from step
-///      2 (a private event 14:00-18:00 within an otherwise-open day,
-///      leaving the rest of the day's hours intact either side of it).
-///      This is the old OpeningHoursBlock, now expressed as a
-///      canBook=false row with times instead of its own model.
+///      both set don't change the hours at all: they stop guests
+///      ARRIVING between those times (Andy, 7 Dec 2026), and a booking
+///      that started earlier can run through. See resolveArrivalBlocks
+///      in opening-window.ts. Shown in Admin as "No arrivals for part
+///      of the day".
 ///
 /// See resolveOpeningWindows in opening-window.ts for the implementation.
 model OpeningHoursOverride {
