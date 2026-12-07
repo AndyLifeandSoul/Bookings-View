@@ -18,8 +18,13 @@ function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * The staff app's own address, where /reset-password lives. Only
+ * STAFF_APP_URL or the live address: NEXT_PUBLIC_APP_URL on this service
+ * pointed at an old Railway address, which sent reset links to a 404.
+ */
 function appUrl(): string {
-  return (process.env.STAFF_APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "https://diary.bookmein.now").replace(/\/+$/, "");
+  return (process.env.STAFF_APP_URL || "https://diary.bookmein.now").replace(/\/+$/, "");
 }
 
 /** Always behaves the same whether or not the email has a login, so it can't be used to find out who does. */
