@@ -78,7 +78,7 @@ export function MoveConfirmations({ venueSlug, venueName, refreshKey }: { venueS
       <div>
         <div className="text-base font-semibold text-zinc-900">Email moved bookings a new confirmation</div>
         <p className="mt-1 text-sm text-zinc-600">
-          Upcoming bookings brought across from DesignMyNight get a confirmation from {venueName}&apos;s own email, so guests have something from the new system to reply to when they want to change their booking. Replies land on the booking in BookMeIn. Each guest only ever gets one, and only confirmed bookings with an email address are included.
+          Upcoming bookings brought across from DesignMyNight get a confirmation from {venueName}&apos;s own email, so guests have something from the new system to reply to when they want to change their booking. Replies land on the booking in BookMeIn. Open enquiries get a &quot;we&apos;ve got your enquiry&quot; email instead. Each guest only ever gets one, and bookings without an email address are left out.
         </p>
       </div>
       {noMailbox && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{venueName} has no email address set in Venue details, so nothing can be sent yet.</p>}

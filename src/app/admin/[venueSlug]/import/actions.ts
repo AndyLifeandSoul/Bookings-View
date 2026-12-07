@@ -231,7 +231,7 @@ export async function sendMoveConfirmationsBatch(
 export async function previewMoveConfirmation(venueSlug: string): Promise<{ subject: string; html: string } | { error: string }> {
   const { venue } = await requireAdminVenue(venueSlug);
   const select = {
-    bookingRef: true, customerName: true, date: true, startTime: true, partySize: true, manageToken: true, staffNotes: true,
+    status: true, bookingRef: true, customerName: true, date: true, startTime: true, partySize: true, manageToken: true, staffNotes: true,
     bookingType: { select: { name: true } },
     venue: { select: { slug: true, name: true, email: true, logoUrl: true, logoImageType: true, brandColorHex: true, address: true, phone: true } },
   } as const;

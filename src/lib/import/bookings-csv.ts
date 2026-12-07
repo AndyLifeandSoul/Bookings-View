@@ -99,6 +99,7 @@ const ALIASES: Record<string, string[]> = {
   minSpend: ["minimumspend", "minspend"],
   depositPaid: ["depositpaid", "depositstaken"],
   preOrderTotal: ["preordertotal", "preordervalue"],
+  company: ["company", "companyname", "organisation"],
 };
 
 function headerIndex(header: string[]): Record<string, number> {
@@ -162,7 +163,8 @@ function mapStatus(raw: string): ImportStatus | "skip" | null {
   const s = raw.trim().toLowerCase();
   if (!s) return "CONFIRMED";
   if (/^(complete|completed|confirmed|booked|accepted|seated|arrived|approved)$/.test(s)) return "CONFIRMED";
-  if (/^(enquiry|enquired|pending|provisional|awaiting|unconfirmed|requested)/.test(s)) return "ENQUIRY";
+  // DesignMyNight's open enquiries are "New" and "In Progress" (not yet a booking).
+  if (/^(enquiry|enquired|pending|provisional|awaiting|unconfirmed|requested|new|in.?progress|open)/.test(s)) return "ENQUIRY";
   if (/(cancel|reject|declin|lost|no.?show|deleted|void)/.test(s)) return "skip";
   return null;
 }
@@ -191,7 +193,7 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
   if (ix.date == null) problems.push("No Date column.");
   if (ix.time == null) problems.push("No Time column.");
   if (ix.guests == null) problems.push("No Guests (party size) column.");
-  if (ix.name == null && ix.firstName == null && ix.lastName == null) problems.push("No name column.");
+  if (ix.name == null && ix.firstName == null && ix.lastName == null && ix.company == null) problems.push("No name column.");
   if (problems.length) return { rows: [], problems };
 
   const get = (r: string[], f: string) => (ix[f] != null ? (r[ix[f]] ?? "").trim() : "");
@@ -199,7 +201,10 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
 
   const rows = body.map((r, i): ImportRow => {
     const fileRef = get(r, "ref") || null;
-    const name = get(r, "name") || [get(r, "firstName"), get(r, "lastName")].filter(Boolean).join(" ");
+    // A booking with no guest name still holds a table, so it comes across
+    // under the company name, or marked as having no name, rather than being
+    // left behind.
+    const name = get(r, "name") || [get(r, "firstName"), get(r, "lastName")].filter(Boolean).join(" ") || get(r, "company") || "No name given";
     const dateStr = parseDate(get(r, "date"));
     // 00:30 in the old system's export is that night's 00:30 (stored 24:30), audit D2.
     const parsedTime = parseTime(get(r, "time"));
@@ -240,7 +245,6 @@ export function readBookingsCsv(text: string, todayStr: string): ParsedImport {
     else if (!dateStr) skip = "No valid date";
     else if (!startTime) skip = "No valid time";
     else if (!partySize) skip = "No party size";
-    else if (!name) skip = "No name";
     else if (dateStr < todayStr) skip = "Date has passed";
     else if (yes(get(r, "walkIn"))) skip = "Walk-in";
 

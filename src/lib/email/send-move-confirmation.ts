@@ -18,12 +18,14 @@ import { designMyNightIsOff } from "./other-system";
  * carries the booking reference (see the inbox poll).
  *
  * Sent once per booking: a booking event of kind MOVE_KIND records it, and
- * anything that already has one is skipped. Only upcoming, confirmed
- * bookings with an email address are sent one.
+ * anything that already has one is skipped. Only upcoming bookings with an
+ * email address are sent one: confirmed bookings get a confirmation, open
+ * enquiries a "we've got your enquiry" version.
  *
- * A booking that had a deposit or pre-order paid in the old system gets no
- * "Manage your booking" button: cancelling there couldn't refund money that
- * BookMeIn never took, so those guests reply to the email instead.
+ * A booking whose staff notes mention a deposit or payment (paid on
+ * DesignMyNight, or in person) gets no "Manage your booking" button:
+ * cancelling there couldn't refund money that BookMeIn never took, so those
+ * guests reply to the email instead. Enquiries never get one.
  */
 export const MOVE_KIND = "moved_confirmation";
 
@@ -32,7 +34,7 @@ export function moveCandidatesWhere(venueId: string, todayStr: string): Prisma.B
   return {
     venueId,
     date: { gte: new Date(`${todayStr}T00:00:00.000Z`) },
-    status: "CONFIRMED",
+    status: { in: ["CONFIRMED", "ENQUIRY"] },
     isWalkIn: false,
     customerEmail: { not: null },
     OR: [
@@ -76,7 +78,7 @@ export async function sendMoveConfirmation(bookingId: string, actor: string): Pr
       venue: { select: { slug: true, name: true, email: true, logoUrl: true, logoImageType: true, brandColorHex: true, address: true, phone: true } },
     },
   });
-  if (!booking || booking.status !== "CONFIRMED" || !booking.customerEmail || booking.events.length > 0) return "skipped";
+  if (!booking || (booking.status !== "CONFIRMED" && booking.status !== "ENQUIRY") || !booking.customerEmail || booking.events.length > 0) return "skipped";
   const { venue } = booking;
   if (!venue.email) return "failed";
 
@@ -92,6 +94,8 @@ export async function sendMoveConfirmation(bookingId: string, actor: string): Pr
 }
 
 export function renderMoveConfirmation(booking: {
+  /** ENQUIRY gets the enquiry wording; anything else the confirmation. */
+  status?: string;
   bookingRef: string | null;
   customerName: string;
   date: Date;
@@ -122,7 +126,23 @@ export function renderMoveConfirmation(booking: {
     { label: "Guests", value: String(booking.partySize) },
     ...paid.map((p) => ({ label: "Already paid", value: p })),
   ];
-  const canManage = Boolean(booking.manageToken) && paid.length === 0;
+  const enquiry = booking.status === "ENQUIRY";
+  const moneyMentioned = paid.length > 0 || /deposit|paid|payment/i.test(booking.staffNotes ?? "");
+  const canManage = !enquiry && Boolean(booking.manageToken) && !moneyMentioned;
+  const stillOpen = designMyNightIsOff() ? [] : ["You may still get emails from DesignMyNight until it closes on 16 December. After that, everything about your booking comes from us."];
+  if (enquiry) {
+    const r = renderVenueEmail(brand, {
+      heading: "We've got your enquiry",
+      intro: [
+        `Hi ${first},`,
+        `We've moved our bookings to a new system, and your enquiry for ${booking.bookingType.name.toLowerCase()} at ${venue.name} has come across with it. The team will be in touch about it as before.`,
+        "Please keep this email, and reply to it with any questions or changes. It comes straight to the team.",
+      ],
+      details: details.filter((d) => d.label !== "Already paid"),
+      outro: stillOpen,
+    });
+    return { subject: `Your enquiry at ${venue.name}${booking.bookingRef ? ` (${booking.bookingRef})` : ""}`, text: r.text, html: r.html };
+  }
   const rendered = renderVenueEmail(brand, {
     heading: "Your booking is confirmed",
     intro: [
@@ -134,7 +154,7 @@ export function renderMoveConfirmation(booking: {
     ...(canManage ? { button: { label: "Manage your booking", url: buildManageBookingLink(booking.manageToken!) } } : {}),
     outro: [
       ...(paid.length ? ["What you paid when you booked is still held against this booking."] : []),
-      ...(designMyNightIsOff() ? [] : ["You may still get emails from DesignMyNight until it closes on 16 December. After that, everything about your booking comes from us."]),
+      ...stillOpen,
       `We look forward to seeing you at ${venue.name}.`,
     ],
   });

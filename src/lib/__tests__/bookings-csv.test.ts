@@ -38,3 +38,14 @@ describe("special dates import (audit D10)", () => {
     expect(rows[0].problem).toMatch(/both/);
   });
 });
+
+describe("DesignMyNight enquiries and nameless bookings", () => {
+  it("brings New and In Progress across as enquiries", () => {
+    const r = readBookingsCsv(`${HEAD}\n2026-12-20,19:00,6,Amy,B,a@b.com,In Progress\n2026-12-21,19:00,6,Cat,D,c@d.com,New`, "2026-12-03");
+    expect(r.rows.map((x) => [x.status, x.skip])).toEqual([["ENQUIRY", null], ["ENQUIRY", null]]);
+  });
+  it("keeps a booking with no guest name", () => {
+    const r = readBookingsCsv(`${HEAD}\n2026-12-20,19:00,12,,,,Complete`, "2026-12-03");
+    expect(r.rows[0]).toMatchObject({ name: "No name given", skip: null, status: "CONFIRMED" });
+  });
+});
