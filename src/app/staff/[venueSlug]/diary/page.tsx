@@ -9,6 +9,8 @@ import { DiarySidebar } from "./diary-sidebar";
 import { AddWalkInButton } from "./add-walk-in-button";
 import { RefreshButton } from "./refresh-button";
 import { DateJump } from "./date-jump";
+import { DayPanel, type DiaryNoteView } from "./day-panel";
+import { getDayNotices } from "@/lib/staff/day-notices";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +26,7 @@ export default async function DiaryPage({
 }) {
   const { venueSlug } = await params;
   const { date: dateParam } = await searchParams;
-  const { venue } = await requireStaffVenue(venueSlug);
+  const { venue, session } = await requireStaffVenue(venueSlug);
 
   const today = todayStr();
   const dateStr = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today;
@@ -35,7 +37,7 @@ export default async function DiaryPage({
   // Last night's diary is still "live" in the small hours (a 01:00 close).
   const isLastNight = nextDate === today;
 
-  const [tables, bookingRows, bookingTypes, window] = await Promise.all([
+  const [tables, bookingRows, bookingTypes, window, dayInfo, noteRows] = await Promise.all([
     prisma.table.findMany({
       where: { venueId: venue.id, active: true },
       // No orderBy here - sorted below with naturalSortTables instead. See
@@ -63,12 +65,26 @@ export default async function DiaryPage({
       select: { id: true, name: true },
     }),
     getDayWindow(venue.id, date),
+    getDayNotices(venue.id, date),
+    prisma.diaryNote.findMany({ where: { venueId: venue.id, date }, orderBy: { createdAt: "asc" } }),
   ]);
+
+  const timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: venue.timezone, hour: "2-digit", minute: "2-digit" });
+  const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: venue.timezone, day: "numeric", month: "short" });
+  const notes: DiaryNoteView[] = noteRows.map((n) => {
+    const changed = n.updatedBy && n.updatedAt.getTime() - n.createdAt.getTime() > 1000;
+    const at = changed ? n.updatedAt : n.createdAt;
+    const sameDay = dayFmt.format(at) === dayFmt.format(new Date());
+    const when = sameDay ? timeFmt.format(at) : `${dayFmt.format(at)} ${timeFmt.format(at)}`;
+    return { id: n.id, text: n.text, byLine: changed ? `Changed by ${n.updatedBy}, ${when}` : `${n.createdBy}, ${when}` };
+  });
 
   const diaryTables: DiaryTable[] = naturalSortTables(tables).map((t) => ({
     id: t.id,
     label: t.label,
     areaName: t.area?.name ?? null,
+    minCovers: t.minCovers,
+    maxCovers: t.maxCovers,
   }));
   const flags = await guestFlagsFor(bookingRows);
   const diaryBookings: DiaryBooking[] = bookingRows.map((b) => ({
@@ -151,6 +167,15 @@ export default async function DiaryPage({
           )}
         </div>
 
+        <DayPanel
+          venueId={venue.id}
+          venueSlug={venue.slug}
+          dateStr={dateStr}
+          notices={dayInfo.notices}
+          notes={notes}
+          adminHref={session.role === "STAFF" ? null : `/admin/${venue.slug}/hours`}
+        />
+
         <div className="mt-6">
           {tables.length === 0 ? (
             <Card className="flex flex-col items-center gap-2 py-10 text-center">
@@ -181,6 +206,7 @@ export default async function DiaryPage({
                   bookings={diaryBookings}
                   startMinutes={effectiveWindow.startMinutes}
                   endMinutes={effectiveWindow.endMinutes}
+                  blocks={dayInfo.blocks}
                   isToday={isToday}
                   isLastNight={isLastNight}
                 />

@@ -1,5 +1,6 @@
 "use client";
 
+import type { DayBlock } from "@/lib/staff/day-notices";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -15,6 +16,13 @@ export interface DiaryTable {
   id: string;
   label: string;
   areaName: string | null;
+  minCovers: number;
+  maxCovers: number;
+}
+
+/** "2-4 seats", or "4 seats" when the table only takes one size. */
+export function seatsLabel(t: Pick<DiaryTable, "minCovers" | "maxCovers">): string {
+  return t.minCovers >= t.maxCovers ? `${t.maxCovers} seat${t.maxCovers === 1 ? "" : "s"}` : `${t.minCovers}-${t.maxCovers} seats`;
 }
 
 export interface DiaryBooking {
@@ -96,6 +104,7 @@ export function DiaryGrid({
   endMinutes,
   isToday,
   isLastNight = false,
+  blocks = [],
 }: {
   venueId: string;
   venueSlug: string;
@@ -107,6 +116,8 @@ export function DiaryGrid({
   isToday: boolean;
   /** This diary is yesterday's: after midnight its late bookings are still running, so the now line shows there (at 24:30 and so on). */
   isLastNight?: boolean;
+  /** Parts of the day blocked in Admin (special dates), shaded so staff don't book into them by hand. */
+  blocks?: DayBlock[];
 }) {
   const router = useRouter();
   const staffName = useStaffName();
@@ -313,6 +324,8 @@ export function DiaryGrid({
     // how the line used to follow you onto future days.
     nowOnThisDiary !== null && nowOnThisDiary >= startMinutes && nowOnThisDiary <= endMinutes ? pctLeft(nowOnThisDiary) : null;
 
+  const visibleBlocks = blocks.filter((b) => b.endMinutes > startMinutes && b.startMinutes < endMinutes);
+
   function BookingBlock({
     booking,
     fromTableId,
@@ -459,6 +472,16 @@ export function DiaryGrid({
                   {String(Math.floor((m / 60) % 24)).padStart(2, "0")}:00
                 </span>
               ))}
+              {visibleBlocks.map((b, i) => (
+                <span
+                  key={`bh${i}`}
+                  title={`No online bookings: ${b.label}`}
+                  className="absolute inset-y-1 flex items-center justify-center overflow-hidden rounded bg-rose-100 px-1 text-[10px] font-semibold text-rose-700"
+                  style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
+                >
+                  <span className="truncate">{b.label}</span>
+                </span>
+              ))}
               {/* The live "now" marker's label, sitting in the header so it
                   reads once rather than sixteen times down every row. */}
               {nowLeftPct !== null && (
@@ -490,11 +513,22 @@ export function DiaryGrid({
               >
                 <div className="w-32 shrink-0 border-r border-zinc-200 px-2 py-3 text-sm">
                   <div className="font-medium text-zinc-900">{table.label}</div>
-                  {table.areaName && <div className="text-xs text-zinc-400">{table.areaName}</div>}
+                  <div className="text-xs">
+                    <span className="font-semibold text-zinc-600">{seatsLabel(table)}</span>
+                    {table.areaName && <span className="text-zinc-400"> · {table.areaName}</span>}
+                  </div>
                 </div>
                 <div data-track className="relative h-16 flex-1">
                   {hourMarks.map((m) => (
                     <div key={m} className="absolute top-0 bottom-0 w-px bg-zinc-100" style={{ left: `${pctLeft(m)}%` }} />
+                  ))}
+                  {visibleBlocks.map((b, i) => (
+                    <div
+                      key={`b${i}`}
+                      aria-hidden
+                      className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,rgb(244_63_94/0.10)_0_6px,transparent_6px_12px)]"
+                      style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
+                    />
                   ))}
                   {/* Live "now" line - the single biggest reason a diary
                       screen glanced at across a shift should feel alive
@@ -621,8 +655,8 @@ export function DiaryGrid({
                     .filter((t) => t.id !== popover.fromTableId)
                     .map((t) => (
                       <option key={t.id} value={t.id}>
-                        {t.label}
-                        {t.areaName ? ` (${t.areaName})` : ""}
+                        {t.label} ({seatsLabel(t)}
+                        {t.areaName ? `, ${t.areaName}` : ""})
                       </option>
                     ))}
                 </select>

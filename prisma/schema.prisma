@@ -157,6 +157,7 @@ model Venue {
   tableCombinations     TableCombination[]
   openingHours          OpeningHours[]
   openingHoursOverrides OpeningHoursOverride[]
+  diaryNotes            DiaryNote[]
   bookings              Booking[]
   enquiries             Enquiry[]
   menus                 Menu[]
@@ -309,6 +310,24 @@ model OpeningHoursOverride {
   createdAt DateTime @default(now())
 
   @@index([venueId, dateFrom, dateTo])
+}
+
+/// A note pinned to the top of one day's diary for whoever is on shift,
+/// e.g. "Live music tonight 6.30-9pm". Staff add, change and remove them
+/// from the diary, and they print on the run sheet. Not guest data.
+model DiaryNote {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  text      String
+  /// Who wrote it, as the booking history names people ("Sophie (DV8 Bar)").
+  createdBy String
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([venueId, date])
 }
 
 // ---------------------------------------------------------------------------

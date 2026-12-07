@@ -1,5 +1,6 @@
 "use client";
 
+import { seatsLabel } from "./diary-grid";
 import { useState, useTransition } from "react";
 import { UserPlus, X } from "lucide-react";
 import { createWalkIn } from "./actions";
@@ -30,7 +31,7 @@ export function AddWalkInButton({
   venueSlug: string;
   /** "YYYY-MM-DD", the diary date currently being viewed. */
   dateStr: string;
-  tables: { id: string; label: string; areaName: string | null }[];
+  tables: { id: string; label: string; areaName: string | null; minCovers: number; maxCovers: number }[];
   bookingTypes: { id: string; name: string }[];
 }) {
   const [open, setOpen] = useState(false);
@@ -177,6 +178,7 @@ export function AddWalkInButton({
                                 className="h-4 w-4 rounded border-zinc-300"
                               />
                               {t.label}
+                              <span className="text-xs text-zinc-500">{seatsLabel(t)}</span>
                             </label>
                           ))}
                         </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import { guestFlagsFor } from "@/lib/admin/guest-flags";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
+import { getDayNotices } from "@/lib/staff/day-notices";
 import { occasionLabel } from "@/lib/bookings/occasions";
 import { PrintButton } from "../bookings/[id]/pre-order/print/print-button";
 import { buttonStyles } from "@/components/ui/button";
@@ -25,6 +26,12 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
   const { venue } = await requireStaffVenue(venueSlug);
   const today = new Date().toISOString().slice(0, 10);
   const dateStr = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : today;
+
+  const day = new Date(`${dateStr}T00:00:00.000Z`);
+  const [{ notices }, shiftNotes] = await Promise.all([
+    getDayNotices(venue.id, day),
+    prisma.diaryNote.findMany({ where: { venueId: venue.id, date: day }, orderBy: { createdAt: "asc" }, select: { id: true, text: true } }),
+  ]);
 
   const bookings = await prisma.booking.findMany({
     where: { venueId: venue.id, date: new Date(`${dateStr}T00:00:00.000Z`), status: { in: ["CONFIRMED", "ENQUIRY", "PENDING_PAYMENT", "COMPLETED"] } },
@@ -110,6 +117,25 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
         ))}
         {bookings.length - live.length > 0 && <span>Open enquiries: {bookings.length - live.length}</span>}
       </div>
+
+      {(notices.length > 0 || shiftNotes.length > 0) && (
+        <section className="mt-4 rounded-md border-2 border-zinc-900 p-3">
+          <h2 className="text-sm font-bold uppercase tracking-wide">Today</h2>
+          <ul className="mt-1 text-sm">
+            {notices.map((n, i) => (
+              <li key={`n${i}`}>
+                <strong>{n.title}</strong>
+                {n.note ? `: ${n.note}` : ""}
+              </li>
+            ))}
+            {shiftNotes.map((n) => (
+              <li key={n.id} className="whitespace-pre-line">
+                {n.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {allergies.length > 0 && (
         <section className="mt-4 rounded-md border-2 border-zinc-900 p-3">
