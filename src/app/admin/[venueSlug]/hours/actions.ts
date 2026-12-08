@@ -175,14 +175,16 @@ function readOverrideForm(formData: FormData): { data: OverrideData } | { error:
     startTime = startTimeRaw;
     endTime = endTimeRaw;
   } else if (hasStart || hasEnd) {
-    // No-arrivals time: both-or-neither, and (unlike special hours) never
-    // allowed to wrap past midnight, it sits within a day's hours, it isn't
-    // a closing time.
+    // No-arrivals time: both or neither. An end earlier than the start runs
+    // past midnight into the next morning (22:00 to 02:00 on New Year's
+    // Eve), the same way opening hours do: the booking engine reads it
+    // overnight-safe (resolveArrivalBlocks in lifeandsoul-bookings), and
+    // after-midnight bookings belong to the night they started.
     if (!TIME_RE.test(startTimeRaw) || !TIME_RE.test(endTimeRaw)) {
       return { error: "Choose when the no-arrivals time starts and ends." };
     }
-    if (endTimeRaw <= startTimeRaw) {
-      return { error: "The no-arrivals time must end after it starts." };
+    if (endTimeRaw === startTimeRaw) {
+      return { error: "The no-arrivals time needs a different start and end." };
     }
     startTime = startTimeRaw;
     endTime = endTimeRaw;

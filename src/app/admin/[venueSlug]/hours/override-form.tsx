@@ -33,6 +33,9 @@ const KINDS: { value: Kind; title: string; tip?: string }[] = [
  */
 export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) {
   const [kind, setKind] = useState<Kind>(initial?.kind ?? "closed");
+  const [start, setStart] = useState(initial?.startTime ?? "");
+  const [end, setEnd] = useState(initial?.endTime ?? "");
+  const overnight = Boolean(start && end && end < start);
   const needsTimes = kind !== "closed";
 
   return (
@@ -76,11 +79,17 @@ export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) 
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "No arrivals from" : "Opens"}</span>
-            <TimeFieldSelect name="startTime" optional defaultValue={initial?.startTime ?? undefined} label={kind === "block" ? "No arrivals from" : "Opens"} />
+            <TimeFieldSelect name="startTime" optional defaultValue={initial?.startTime ?? undefined} onChange={setStart} label={kind === "block" ? "No arrivals from" : "Opens"} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "Until" : "Closes"}</span>
-            <TimeFieldSelect name="endTime" optional defaultValue={initial?.endTime ?? undefined} label={kind === "block" ? "Until" : "Closes"} />
+            <span className="text-sm font-medium text-zinc-800">
+              {kind === "block" ? "Until" : "Closes"}
+              <InfoTip>An earlier time than the start runs past midnight. For 10pm to 2am on New Year&apos;s Eve, pick 31 December only and 22:00 to 02:00.</InfoTip>
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <TimeFieldSelect name="endTime" optional defaultValue={initial?.endTime ?? undefined} onChange={setEnd} label={kind === "block" ? "Until" : "Closes"} />
+              {overnight && <span className="text-xs font-medium text-zinc-500">next day</span>}
+            </span>
           </div>
         </div>
       )}

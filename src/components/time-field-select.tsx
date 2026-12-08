@@ -15,18 +15,29 @@ export function TimeFieldSelect({
   optional,
   label,
   night,
+  onChange,
 }: {
   name: string;
   defaultValue?: string;
   optional?: boolean;
   label?: string;
   night?: boolean;
+  onChange?: (next: string) => void;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
   const [h = "", m = "00"] = value ? value.split(":") : [];
   return (
     <>
-      <TimeBox value={value} onChange={setValue} label={label ?? "Time"} optional={optional} night={night} />
+      <TimeBox
+        value={value}
+        onChange={(v) => {
+          setValue(v);
+          onChange?.(v);
+        }}
+        label={label ?? "Time"}
+        optional={optional}
+        night={night}
+      />
       <input type="hidden" name={`${name}-hour`} value={h} />
       <input type="hidden" name={`${name}-minute`} value={value ? m : "00"} />
     </>

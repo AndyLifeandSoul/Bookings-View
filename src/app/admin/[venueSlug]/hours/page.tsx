@@ -168,7 +168,7 @@ function rowProps(override: OverrideRow, venueId: string) {
     venueId,
     dates: formatDateRange(override.dateFrom, override.dateTo),
     status: overrideStatus(override),
-    hours: override.startTime && override.endTime ? `${override.startTime} to ${override.endTime}` : "-",
+    hours: override.startTime && override.endTime ? `${override.startTime} to ${override.endTime}${override.endTime <= override.startTime ? " (next day)" : ""}` : "-",
     note: override.note,
     initial: {
       kind: overrideKind(override),
