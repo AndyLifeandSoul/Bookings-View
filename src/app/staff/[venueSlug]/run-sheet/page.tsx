@@ -158,7 +158,7 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
             <th className="py-1.5 pr-2 text-right">Guests</th>
             <th className="py-1.5 pr-2">Table</th>
             <th className="py-1.5 pr-2">Booking</th>
-            <th className="py-1.5 pr-2">Notes</th>
+            <th className="py-1.5 pr-2">Details</th>
             <th className="py-1.5 pr-2">Money</th>
             <th className="py-1.5 print:w-10">Arr.</th>
           </tr>
@@ -176,10 +176,10 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
             const preOrderItems = b.preOrder?.items.reduce((s, i) => s + i.quantity, 0) ?? 0;
             const notes = [
               b.occasion ? occasionLabel(b.occasion) : null,
-              b.notes,
-              b.staffNotes ? `Staff: ${b.staffNotes}` : null,
               b.addOns.length > 0 ? `Extras: ${b.addOns.map((a) => `${a.quantity > 1 ? `${a.quantity}x ` : ""}${a.nameSnapshot}`).join(", ")}` : null,
               preOrderItems > 0 ? `Pre-order: ${preOrderItems} items` : null,
+              // The notes themselves are left off to keep the day short; they're on the booking's own print sheet.
+              b.notes?.trim() || b.staffNotes?.trim() ? "Notes: print the booking sheet" : null,
             ].filter(Boolean);
             const money = [
               paid > 0 ? `Paid £${(paid / 100).toFixed(2)}` : null,
