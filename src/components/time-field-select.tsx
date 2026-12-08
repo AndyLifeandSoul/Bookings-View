@@ -1,64 +1,34 @@
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+"use client";
+
+import { useState } from "react";
+import { TimeBox } from "@/components/time-box";
 
 /**
- * Two plain <select>s (hour, minute) instead of a native <input type="time">.
- * Andy hit a real bug on this: in Safari, typing a 24-hour time like
- * "02:00" or "15:00" into the native time picker doesn't reliably register
- * before the form submits, so it silently resubmits whatever value was
- * already there - confirmed via Railway's request logs, every save came
- * back a normal 200 with no server error, so the server side was always
- * fine, it was the browser's own picker losing the keystrokes. Two
- * ordinary selects have no typing or locale ambiguity to get wrong, so
- * this sidesteps the bug rather than working around one browser's picker.
- *
- * Submits as `${name}-hour` and `${name}-minute`, composed back into a
- * single "HH:mm" string server-side (see saveWeeklyHours/addOverride in
- * hours/actions.ts) - the form-field contract with the server actions is
- * unchanged apart from that split.
- *
- * `optional` adds a blank leading option to the hour select for a field
- * that can be left empty (e.g. an override's start/end time, where blank
- * means "not entered" rather than midnight) - server-side, an empty hour
- * value is the signal that nothing was picked, the minute is ignored in
- * that case.
+ * A time field for the forms whose actions read the time in parts: submits
+ * `${name}-hour` and `${name}-minute` (a blank hour means "not entered").
+ * Now one tidy box (see TimeBox); the name and props are kept so the forms
+ * using it didn't need to change.
  */
 export function TimeFieldSelect({
   name,
   defaultValue,
   optional,
+  label,
+  night,
 }: {
   name: string;
   defaultValue?: string;
   optional?: boolean;
+  label?: string;
+  night?: boolean;
 }) {
-  const [defaultHour, defaultMinute] = (defaultValue ?? "").split(":");
+  const [value, setValue] = useState(defaultValue ?? "");
+  const [h = "", m = "00"] = value ? value.split(":") : [];
   return (
-    <span className="inline-flex items-center gap-1">
-      <select
-        name={`${name}-hour`}
-        defaultValue={defaultHour ?? ""}
-        className="rounded-md border border-zinc-300 px-1.5 py-2 text-sm"
-      >
-        {optional && <option value="">--</option>}
-        {HOURS.map((hour) => (
-          <option key={hour} value={hour}>
-            {hour}
-          </option>
-        ))}
-      </select>
-      <span className="text-zinc-400">:</span>
-      <select
-        name={`${name}-minute`}
-        defaultValue={defaultMinute ?? "00"}
-        className="rounded-md border border-zinc-300 px-1.5 py-2 text-sm"
-      >
-        {MINUTES.map((minute) => (
-          <option key={minute} value={minute}>
-            {minute}
-          </option>
-        ))}
-      </select>
-    </span>
+    <>
+      <TimeBox value={value} onChange={setValue} label={label ?? "Time"} optional={optional} night={night} />
+      <input type="hidden" name={`${name}-hour`} value={h} />
+      <input type="hidden" name={`${name}-minute`} value={value ? m : "00"} />
+    </>
   );
 }

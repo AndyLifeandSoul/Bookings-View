@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TimeBox } from "@/components/time-box";
 
 /**
  * The weekly opening-hours grid, matching DMN: each day is Open / Closed /
@@ -14,8 +15,6 @@ import { useState } from "react";
 
 type State = "open" | "closed" | "private_hire_only";
 
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-const QUARTERS = ["00", "15", "30", "45"];
 
 export interface WeeklyDay {
   day: number;
@@ -43,43 +42,30 @@ function TimeSelects({
   name,
   hour,
   minute,
-  onHour,
-  onMinute,
+  onTime,
+  label,
 }: {
   name: string;
   hour: string;
   minute: string;
-  onHour: (v: string) => void;
-  onMinute: (v: string) => void;
+  onTime: (hour: string, minute: string) => void;
+  label: string;
 }) {
+  // One tidy time box (see TimeBox); still submits the hour and minute
+  // separately, as saveWeeklyHours reads them.
   return (
-    <span className="inline-flex items-center gap-1">
-      <select
-        name={`${name}-hour`}
-        value={hour}
-        onChange={(e) => onHour(e.target.value)}
-        className="rounded-md border border-zinc-300 px-1.5 py-1.5 text-sm"
-      >
-        {HOURS.map((h) => (
-          <option key={h} value={h}>
-            {h}
-          </option>
-        ))}
-      </select>
-      <span className="text-zinc-400">:</span>
-      <select
-        name={`${name}-minute`}
-        value={minute}
-        onChange={(e) => onMinute(e.target.value)}
-        className="rounded-md border border-zinc-300 px-1.5 py-1.5 text-sm"
-      >
-        {(QUARTERS.includes(minute) ? QUARTERS : [...QUARTERS, minute].sort()).map((m) => (
-          <option key={m} value={m}>
-            {m}
-          </option>
-        ))}
-      </select>
-    </span>
+    <>
+      <TimeBox
+        value={`${hour}:${minute}`}
+        onChange={(v) => {
+          const [h, m] = v.split(":");
+          if (h && m) onTime(h, m);
+        }}
+        label={label}
+      />
+      <input type="hidden" name={`${name}-hour`} value={hour} />
+      <input type="hidden" name={`${name}-minute`} value={minute} />
+    </>
   );
 }
 
@@ -135,8 +121,8 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
                 name="setall-opensAt"
                 hour={rows[0]?.opensHour ?? "18"}
                 minute={rows[0]?.opensMinute ?? "00"}
-                onHour={(v) => setAll({ opensHour: v })}
-                onMinute={(v) => setAll({ opensMinute: v })}
+                onTime={(h, m) => setAll({ opensHour: h, opensMinute: m })}
+                label="Every day opens"
               />
             </td>
             <td className="px-4 py-3">
@@ -144,8 +130,8 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
                 name="setall-closesAt"
                 hour={rows[0]?.closesHour ?? "23"}
                 minute={rows[0]?.closesMinute ?? "00"}
-                onHour={(v) => setAll({ closesHour: v })}
-                onMinute={(v) => setAll({ closesMinute: v })}
+                onTime={(h, m) => setAll({ closesHour: h, closesMinute: m })}
+                label="Every day closes"
               />
             </td>
           </tr>
@@ -173,8 +159,8 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
                     name={`opensAt-${d.day}`}
                     hour={row.opensHour}
                     minute={row.opensMinute}
-                    onHour={(v) => patch(i, { opensHour: v })}
-                    onMinute={(v) => patch(i, { opensMinute: v })}
+                    onTime={(h, m) => patch(i, { opensHour: h, opensMinute: m })}
+                    label={`${d.label} opens`}
                   />
                 </td>
                 <td className={`px-4 py-3 ${row.state === "closed" ? "invisible" : ""}`}>
@@ -183,8 +169,8 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
                       name={`closesAt-${d.day}`}
                       hour={row.closesHour}
                       minute={row.closesMinute}
-                      onHour={(v) => patch(i, { closesHour: v })}
-                      onMinute={(v) => patch(i, { closesMinute: v })}
+                      onTime={(h, m) => patch(i, { closesHour: h, closesMinute: m })}
+                      label={`${d.label} closes`}
                     />
                     {`${row.closesHour}:${row.closesMinute}` <= `${row.opensHour}:${row.opensMinute}` && (
                       <span className="text-xs font-medium text-zinc-500">next day</span>

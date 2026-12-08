@@ -54,7 +54,7 @@ export function DatePicker({
   const [y = "", m = "", d = ""] = current ? current.split("-") : [];
 
   return (
-    <span className={`relative inline-flex ${className}`}>
+    <span className={`relative inline-flex w-fit self-start ${className}`}>
       <button
         ref={button}
         type="button"

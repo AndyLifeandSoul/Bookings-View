@@ -76,11 +76,11 @@ export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) 
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "No arrivals from" : "Opens"}</span>
-            <TimeFieldSelect name="startTime" optional defaultValue={initial?.startTime ?? undefined} />
+            <TimeFieldSelect name="startTime" optional defaultValue={initial?.startTime ?? undefined} label={kind === "block" ? "No arrivals from" : "Opens"} />
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-zinc-800">{kind === "block" ? "Until" : "Closes"}</span>
-            <TimeFieldSelect name="endTime" optional defaultValue={initial?.endTime ?? undefined} />
+            <TimeFieldSelect name="endTime" optional defaultValue={initial?.endTime ?? undefined} label={kind === "block" ? "Until" : "Closes"} />
           </div>
         </div>
       )}
