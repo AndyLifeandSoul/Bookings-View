@@ -95,6 +95,12 @@ interface DragPayload {
   startTime?: string;
 }
 
+/** Width of one hour on the grid. 50px per quarter hour keeps a 2-person, 15-minute gap easy to see and tap. */
+const PX_PER_HOUR = 200;
+/** The table name column (w-32). */
+const TABLE_COL_PX = 128;
+const hhmm = (m: number) => `${String(Math.floor((m / 60) % 24)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
 export function DiaryGrid({
   venueId,
   venueSlug,
@@ -105,6 +111,7 @@ export function DiaryGrid({
   isToday,
   isLastNight = false,
   blocks = [],
+  dateKey = "",
 }: {
   venueId: string;
   venueSlug: string;
@@ -118,6 +125,8 @@ export function DiaryGrid({
   isLastNight?: boolean;
   /** No-arrivals times set in Admin (special dates), marked so staff don't seat new arrivals in them by hand. */
   blocks?: DayBlock[];
+  /** The diary's date, so the grid knows when to scroll itself to the right time again. */
+  dateKey?: string;
 }) {
   const router = useRouter();
   const staffName = useStaffName();
@@ -125,6 +134,7 @@ export function DiaryGrid({
   const [isPending, startTransition] = useTransition();
   const [dragOverTableId, setDragOverTableId] = useState<string | null>(null);
   const dragging = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
   // Minutes-since-midnight for "right now", re-read every 30s so the line
   // creeps across the grid in real time rather than freezing at page load -
   // this is what turns the diary from a static plan into something that
@@ -161,7 +171,9 @@ export function DiaryGrid({
   // Skipped while someone is mid-drag, has a booking open in the popover or
   // a change is saving, so the grid never shifts under their hand.
   const busy = useRef(false);
-  busy.current = !!popover || isPending || isTogglingArrival;
+  useEffect(() => {
+    busy.current = !!popover || isPending || isTogglingArrival;
+  }, [popover, isPending, isTogglingArrival]);
   useEffect(() => {
     function refresh() {
       if (document.visibilityState !== "visible" || dragging.current || busy.current) return;
@@ -188,10 +200,33 @@ export function DiaryGrid({
   }, [popover]);
 
   const span = Math.max(endMinutes - startMinutes, 60);
-  const hourMarks: number[] = [];
-  for (let h = Math.ceil(startMinutes / 60); h * 60 <= endMinutes; h++) hourMarks.push(h * 60);
+  // A fixed width per hour, so 15 minutes always looks the same size
+  // whatever the venue's hours: a long day (DV8, 12:00 to 02:00) scrolls
+  // sideways instead of squashing every gap together.
+  const trackWidth = Math.round((span / 60) * PX_PER_HOUR);
+  const quarterMarks: number[] = [];
+  for (let m = Math.ceil(startMinutes / 15) * 15; m <= endMinutes; m += 15) quarterMarks.push(m);
 
   const unassigned = bookings.filter((b) => b.tableIds.length === 0);
+
+  // Open each day scrolled to where the action is: an hour before now on
+  // tonight's diary, otherwise just before the first booking. Only when the
+  // day changes, never while someone is working on the grid.
+  const firstStart = bookings.reduce<number | null>((min, b) => {
+    const m = toMinutes(b.startTime);
+    return min == null || m < min ? m : min;
+  }, null);
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    const key = `${dateKey}|${startMinutes}|${endMinutes}`;
+    if (!el || scrolledFor.current === key) return;
+    if ((isToday || isLastNight) && nowMinutes === null) return; // wait for the clock
+    scrolledFor.current = key;
+    const now = isToday ? nowMinutes : isLastNight && nowMinutes != null && nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
+    const target = now != null && now >= startMinutes && now <= endMinutes ? now - 60 : firstStart != null ? firstStart - 30 : startMinutes;
+    el.scrollLeft = Math.max(0, ((target - startMinutes) / 60) * PX_PER_HOUR);
+  }, [dateKey, startMinutes, endMinutes, isToday, isLastNight, nowMinutes, firstStart]);
 
   async function handleDrop(toTableId: string, e: React.DragEvent) {
     e.preventDefault();
@@ -462,17 +497,31 @@ export function DiaryGrid({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]">
-        <div className="min-w-[720px]">
+      {/* Scrolls both ways inside its own box, so the times along the top
+          and the tables down the side stay in view (sticky) wherever you are. */}
+      <div
+        ref={scroller}
+        onScroll={() => popover && setPopover(null)}
+        className="max-h-[calc(100dvh-9rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
+      >
+        <div className="min-w-full" style={{ width: TABLE_COL_PX + trackWidth }}>
           {/* Time axis */}
-          <div className="flex border-b border-zinc-200 bg-zinc-50/80 text-xs text-zinc-500">
-            <div className="w-32 shrink-0 border-r border-zinc-200 px-2 py-2 font-medium text-zinc-600">Table</div>
-            <div className="relative h-8 flex-1">
-              {hourMarks.map((m) => (
-                <span key={m} className="absolute top-2 -translate-x-1/2" style={{ left: `${pctLeft(m)}%` }}>
-                  {String(Math.floor((m / 60) % 24)).padStart(2, "0")}:00
-                </span>
-              ))}
+          <div className="sticky top-0 z-30 flex border-b border-zinc-200 bg-zinc-50 text-xs text-zinc-500">
+            <div className="sticky left-0 z-40 w-32 shrink-0 border-r border-zinc-200 bg-zinc-50 px-2 py-2.5 font-medium text-zinc-600">Table</div>
+            <div className="relative h-9 flex-none" style={{ width: trackWidth }}>
+              {quarterMarks.map((m) =>
+                m % 30 === 0 ? (
+                  <span
+                    key={m}
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 tabular-nums ${m % 60 === 0 ? "font-semibold text-zinc-800" : "text-[10px] text-zinc-400"}`}
+                    style={{ left: `${pctLeft(m)}%` }}
+                  >
+                    {hhmm(m)}
+                  </span>
+                ) : (
+                  <span key={m} className="absolute bottom-0 h-1.5 w-px bg-zinc-300" style={{ left: `${pctLeft(m)}%` }} />
+                ),
+              )}
               {visibleBlocks.map((b, i) => (
                 <span
                   key={`bh${i}`}
@@ -512,16 +561,20 @@ export function DiaryGrid({
                 onDragLeave={() => setDragOverTableId((cur) => (cur === table.id ? null : cur))}
                 onDrop={(e) => handleDrop(table.id, e)}
               >
-                <div className="w-32 shrink-0 border-r border-zinc-200 px-2 py-3 text-sm">
+                <div className="sticky left-0 z-20 w-32 shrink-0 border-r border-zinc-200 bg-white px-2 py-3 text-sm">
                   <div className="font-medium text-zinc-900">{table.label}</div>
                   <div className="text-xs">
                     <span className="font-semibold text-zinc-600">{seatsLabel(table)}</span>
                     {table.areaName && <span className="text-zinc-400"> · {table.areaName}</span>}
                   </div>
                 </div>
-                <div data-track className="relative h-16 flex-1">
-                  {hourMarks.map((m) => (
-                    <div key={m} className="absolute top-0 bottom-0 w-px bg-zinc-100" style={{ left: `${pctLeft(m)}%` }} />
+                <div data-track className="relative h-16 flex-none" style={{ width: trackWidth }}>
+                  {quarterMarks.map((m) => (
+                    <div
+                      key={m}
+                      className={`absolute top-0 bottom-0 w-px ${m % 60 === 0 ? "bg-zinc-200" : m % 30 === 0 ? "bg-zinc-100" : "bg-zinc-100/50"}`}
+                      style={{ left: `${pctLeft(m)}%` }}
+                    />
                   ))}
                   {visibleBlocks.map((b, i) => (
                     <div

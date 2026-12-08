@@ -207,6 +207,7 @@ export default async function DiaryPage({
                   startMinutes={effectiveWindow.startMinutes}
                   endMinutes={effectiveWindow.endMinutes}
                   blocks={dayInfo.blocks}
+                  dateKey={dateStr}
                   isToday={isToday}
                   isLastNight={isLastNight}
                 />
