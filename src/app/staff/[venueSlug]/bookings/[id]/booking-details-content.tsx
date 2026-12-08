@@ -25,6 +25,7 @@ import {
   refundBookingAction,
   chargeNoShowFeeAction,
   cancelBookingAction,
+  emailConfirmation,
 } from "./actions";
 import { DateSelect } from "@/components/date-select";
 import { EnquiryPanel } from "./enquiry-panel";
@@ -248,14 +249,20 @@ export async function BookingDetailsBody({
             )}
             {booking.staffNotes && <p className="mt-1 whitespace-pre-line text-sm text-zinc-700">Staff note: {booking.staffNotes}</p>}
           </div>
-          <Link
-            href={`/staff/${venue.slug}/bookings/${booking.id}/print`}
-            target="_blank"
-            className={buttonStyles("secondary", "sm", "shrink-0")}
-          >
-            <Printer className="h-3.5 w-3.5" strokeWidth={2.25} />
-            Print sheet
-          </Link>
+          <div className="flex shrink-0 flex-col items-end gap-2">
+            <Link href={`/staff/${venue.slug}/bookings/${booking.id}/print`} target="_blank" className={buttonStyles("secondary", "sm")}>
+              <Printer className="h-3.5 w-3.5" strokeWidth={2.25} />
+              Print sheet
+            </Link>
+            {booking.status === "CONFIRMED" && booking.customerEmail && (
+              <ActionForm needsName action={emailConfirmation} className="flex flex-col items-end gap-1">
+                <input type="hidden" name="id" value={booking.id} />
+                <input type="hidden" name="venueId" value={venue.id} />
+                <input type="hidden" name="venueSlug" value={venue.slug} />
+                <SubmitButton label="Email confirmation" pendingLabel="Sending..." className={buttonStyles("ghost", "sm")} />
+              </ActionForm>
+            )}
+          </div>
         </div>
 
         <Card className="mt-4 flex flex-wrap items-center gap-3">

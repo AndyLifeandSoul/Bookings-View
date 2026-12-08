@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import type { ActionResult } from "@/components/action-form";
 import { logBookingEvent } from "@/lib/bookings/events";
-import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmation";
+import { sendStaffConfirmation } from "@/lib/email/send-booking-confirmation";
 import { createPaymentIntentViaCustomerApp } from "@/lib/payments/remote-intent";
 import { PAYMENT_ACCOUNT_CODES, type PaymentAccountCode } from "@/lib/payments/types";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
@@ -106,19 +106,10 @@ export async function confirmEnquiry(formData: FormData): Promise<ActionResult> 
   await prisma.booking.update({ where: { id }, data: { status: "CONFIRMED", enquiryStage: "WON" } });
   await logBookingEvent({ bookingId: id, actor: who.name, kind: "confirmed", detail: "Enquiry confirmed as a booking" });
   if (formData.get("notify") !== "off" && booking.customerEmail) {
-    await sendBookingConfirmationEmail({
-      venue: booking.venue,
-      bookingId: booking.id,
-      bookingRef: booking.bookingRef,
-      customerName: booking.customerName,
-      customerEmail: booking.customerEmail,
-      date: booking.date,
-      startTime: booking.startTime,
-      partySize: booking.partySize,
-      bookingTypeName: booking.bookingType.name,
-      isEnquiry: false,
-      manageToken: booking.manageToken,
-    });
+    const sent = await sendStaffConfirmation(id);
+    revalidate(venueSlug, id);
+    if (sent === "failed") return { error: "Confirmed, but the confirmation email didn't send. Try Email confirmation on the booking." };
+    return;
   }
   revalidate(venueSlug, id);
 }

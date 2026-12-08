@@ -22,6 +22,7 @@ import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion, occasionLabel } from "@/lib/bookings/occasions";
 import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
+import { sendStaffConfirmation } from "@/lib/email/send-booking-confirmation";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
 import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
@@ -118,6 +119,9 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
   const moved = date.getTime() !== before.date.getTime() || startTime !== before.startTime || endTime !== before.endTime;
 
   const actor = access.actor;
+  // Turning an enquiry into a booking here counts the same as Confirm on
+  // the enquiry: the guest is emailed their confirmation.
+  const confirmingEnquiry = before.status === "ENQUIRY" && status === "CONFIRMED";
   // The table check and the save happen under the venue's lock for that
   // night, so an online booking can't take the table in between (audit D3).
   const clash = await withVenueDayLock(venueId, date, async (tx) => {
@@ -147,6 +151,7 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
       startTime,
       endTime,
       ...(status === "CANCELLED" && before.status !== "CANCELLED" ? { cancelledAt: new Date(), cancelledBy: actor } : {}),
+      ...(confirmingEnquiry ? { enquiryStage: "WON" as const } : {}),
     },
     });
     return null;
@@ -162,8 +167,34 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
   if (customerName !== before.customerName) changes.push("name updated");
   await logBookingEvent({ bookingId: id, actor, kind: "edited", detail: changes.length > 0 ? `Changed: ${changes.join(", ")}` : "Details saved" });
 
+  let emailProblem: string | null = null;
+  if (confirmingEnquiry) {
+    await logBookingEvent({ bookingId: id, actor, kind: "confirmed", detail: "Enquiry confirmed as a booking" });
+    const sent = customerEmail ? await sendStaffConfirmation(id) : "skipped";
+    if (sent === "failed") emailProblem = "Saved and confirmed, but the confirmation email didn't send. Try Email confirmation above.";
+  }
+
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}`);
+  if (emailProblem) return { error: emailProblem };
+}
+
+/** Sends (or resends) the booking confirmation to the guest, e.g. when they say it never arrived. */
+export async function emailConfirmation(formData: FormData): Promise<ActionResult> {
+  const id = String(formData.get("id") ?? "");
+  const venueId = String(formData.get("venueId") ?? "");
+  const venueSlug = String(formData.get("venueSlug") ?? "");
+  const access = await requireVenueAccess(venueId, formData);
+  if ("error" in access) return access;
+  const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { status: true, customerEmail: true, venue: { select: { email: true } } } });
+  if (!booking) return { error: "Booking not found for this venue." };
+  if (booking.status !== "CONFIRMED") return { error: "Only confirmed bookings get a confirmation email." };
+  if (!booking.customerEmail) return { error: "This booking has no email address. Add one under Details first." };
+  if (!booking.venue.email) return { error: "The venue has no email address to send from. Add one in Venue details." };
+  const sent = await sendStaffConfirmation(id);
+  if (sent !== "sent") return { error: "The email didn't send. Try again in a minute." };
+  await logBookingEvent({ bookingId: id, actor: access.actor, kind: "message", detail: `Confirmation emailed to ${booking.customerEmail}` });
+  revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
 }
 
 /**

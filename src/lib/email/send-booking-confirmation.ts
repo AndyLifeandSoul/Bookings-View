@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db/client";
 import { sendVenueMail } from "./send";
 import { renderVenueEmail, type VenueBrand } from "./templates";
 import { buildManageBookingLink } from "@/lib/pre-order/links";
@@ -47,10 +48,16 @@ export async function sendBookingConfirmationEmail(params: {
   bookingTypeName: string;
   /** Null for enquiries or older rows; the manage link is simply omitted when absent. */
   manageToken: string | null;
-}): Promise<void> {
+  /**
+   * Staff confirmed this in BookMeIn (an enquiry turned into a booking, or a
+   * resend). DesignMyNight knows nothing about that, so the guest has to
+   * hear it from us even on an imported DMN- booking.
+   */
+  decidedHere?: boolean;
+}): Promise<"sent" | "skipped" | "failed"> {
   const { venue, customerEmail } = params;
-  if (!venue.email || !customerEmail) return;
-  if (guestEmailsHandledElsewhere(params.bookingRef)) return;
+  if (!venue.email || !customerEmail) return "skipped";
+  if (!params.decidedHere && guestEmailsHandledElsewhere(params.bookingRef)) return "skipped";
 
   const brand: VenueBrand = {
     name: venue.name,
@@ -116,7 +123,49 @@ export async function sendBookingConfirmationEmail(params: {
     text: rendered.text,
     html: rendered.html,
   });
-  if (result.ok) {
-    await logOutboundEmail(params.bookingId, subject, rendered.text);
+  if (!result.ok) {
+    console.error(`[booking-confirmation] ${params.bookingId} not sent: ${result.error}`);
+    return "failed";
   }
+  await logOutboundEmail(params.bookingId, subject, rendered.text);
+  return "sent";
+}
+
+/**
+ * Loads a booking and sends its confirmation as staff confirming it in
+ * BookMeIn (see decidedHere). Used when an enquiry is confirmed, whichever
+ * screen it's done from, and by "Email confirmation" on the booking.
+ */
+export async function sendStaffConfirmation(bookingId: string): Promise<"sent" | "skipped" | "failed"> {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: {
+      id: true,
+      bookingRef: true,
+      customerName: true,
+      customerEmail: true,
+      date: true,
+      startTime: true,
+      partySize: true,
+      status: true,
+      manageToken: true,
+      bookingType: { select: { name: true } },
+      venue: { select: { slug: true, name: true, email: true, logoUrl: true, logoImageType: true, brandColorHex: true, address: true, phone: true } },
+    },
+  });
+  if (!booking || booking.status !== "CONFIRMED") return "skipped";
+  return sendBookingConfirmationEmail({
+    venue: booking.venue,
+    bookingId: booking.id,
+    bookingRef: booking.bookingRef,
+    customerName: booking.customerName,
+    customerEmail: booking.customerEmail,
+    date: booking.date,
+    startTime: booking.startTime,
+    partySize: booking.partySize,
+    bookingTypeName: booking.bookingType.name,
+    isEnquiry: false,
+    manageToken: booking.manageToken,
+    decidedHere: true,
+  });
 }
