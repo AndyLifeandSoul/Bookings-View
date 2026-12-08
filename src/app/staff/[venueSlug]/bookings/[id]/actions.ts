@@ -23,6 +23,7 @@ import { isOccasion, occasionLabel } from "@/lib/bookings/occasions";
 import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
 import { sendStaffConfirmation } from "@/lib/email/send-booking-confirmation";
+import { sendCancellationEmail } from "@/lib/email/send-cancellation";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
 import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
@@ -168,6 +169,10 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
   await logBookingEvent({ bookingId: id, actor, kind: "edited", detail: changes.length > 0 ? `Changed: ${changes.join(", ")}` : "Details saved" });
 
   let emailProblem: string | null = null;
+  if (status === "CANCELLED" && before.status !== "CANCELLED" && customerEmail) {
+    const sent = await sendCancellationEmail(id);
+    if (sent === "failed") emailProblem = "Saved and cancelled, but the cancellation email didn't send.";
+  }
   if (confirmingEnquiry) {
     await logBookingEvent({ bookingId: id, actor, kind: "confirmed", detail: "Enquiry confirmed as a booking" });
     const sent = customerEmail ? await sendStaffConfirmation(id) : "skipped";
@@ -266,33 +271,16 @@ export async function cancelBookingAction(formData: FormData): Promise<ActionRes
   if (booking.cardHoldSetupIntentId) await bookingMoneyAction(id, { action: "release_hold", actor });
   await logBookingEvent({ bookingId: id, actor, kind: "cancelled", detail: `Cancelled by staff${reason ? `: ${reason}` : ""}.${refundNote}`.trim() });
 
-  if (notify && booking.customerEmail && booking.venue.email && !guestEmailsHandledElsewhere(booking.bookingRef)) {
-    const brand: VenueBrand = {
-      name: booking.venue.name,
-      logoUrl: resolveVenueLogoUrl(booking.venue),
-      brandColorHex: booking.venue.brandColorHex,
-      address: booking.venue.address,
-      phone: booking.venue.phone,
-      email: booking.venue.email,
-    };
-    const dateLabel = booking.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-    const rendered = renderVenueEmail(brand, {
-      heading: "Your booking has been cancelled",
-      intro: [
-        `Hi ${booking.customerName},`,
-        `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${clock(booking.startTime)} has been cancelled.${reason ? ` ${reason}` : ""}`,
-        ...(refund && !refundNote.includes("failed") ? ["Anything you paid has been refunded to your card and should arrive within 5 to 10 working days."] : []),
-      ],
-      outro: ["Reply to this email if you have any questions."],
-    });
-    const subject = `Your booking${booking.bookingRef ? ` ${booking.bookingRef}` : ""} at ${booking.venue.name} is cancelled`;
-    const res = await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html });
-    if (res.ok) await logOutboundEmail(id, subject, rendered.text);
+  let emailNote = "";
+  if (notify && booking.customerEmail) {
+    const sent = await sendCancellationEmail(id, { reason, refunded: refund && !refundNote.includes("failed") });
+    if (sent === "failed") emailNote = " The cancellation email didn't send.";
   }
 
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/diary`);
-  if (refundNote.includes("failed")) return { error: `Cancelled, but the refund didn't go through.${refundNote}` };
+  if (refundNote.includes("failed")) return { error: `Cancelled, but the refund didn't go through.${refundNote}${emailNote}` };
+  if (emailNote) return { error: `Cancelled.${emailNote} Reply to the guest from Messages instead.` };
 }
 
 /**

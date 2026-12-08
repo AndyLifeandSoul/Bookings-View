@@ -1,7 +1,7 @@
 "use client";
 
 import type { DayBlock } from "@/lib/staff/day-notices";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,10 +95,10 @@ interface DragPayload {
   startTime?: string;
 }
 
-/** Width of one hour on the grid. 50px per quarter hour keeps a 2-person, 15-minute gap easy to see and tap. */
-const PX_PER_HOUR = 200;
-/** The table name column (w-32). */
-const TABLE_COL_PX = 128;
+/** Width of one hour on the grid: 60px per quarter hour, so gaps are easy to see and tap. */
+const PX_PER_HOUR = 240;
+/** The table column (name and seats side by side), w-44. */
+const TABLE_COL_PX = 176;
 const hhmm = (m: number) => `${String(Math.floor((m / 60) % 24)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 export function DiaryGrid({
@@ -217,6 +217,9 @@ export function DiaryGrid({
     return min == null || m < min ? m : min;
   }, null);
   const scrolledFor = useRef<string | null>(null);
+  const autoScrolling = useRef(false);
+  const lastManualScroll = useRef(0);
+  const autoScrollEnd = useRef<number | undefined>(undefined);
   useEffect(() => {
     const el = scroller.current;
     const key = `${dateKey}|${startMinutes}|${endMinutes}`;
@@ -225,8 +228,25 @@ export function DiaryGrid({
     scrolledFor.current = key;
     const now = isToday ? nowMinutes : isLastNight && nowMinutes != null && nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
     const target = now != null && now >= startMinutes && now <= endMinutes ? now - 60 : firstStart != null ? firstStart - 30 : startMinutes;
+    autoScrolling.current = true;
     el.scrollLeft = Math.max(0, ((target - startMinutes) / 60) * PX_PER_HOUR);
   }, [dateKey, startMinutes, endMinutes, isToday, isLastNight, nowMinutes, firstStart]);
+
+  // Tonight's diary moves along with the clock: every tick it keeps "now"
+  // about an hour in from the left, so the screen behind the bar never
+  // needs scrolling during service. Someone scrolling it themselves pauses
+  // this for three minutes, so it never yanks the grid away mid-look.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || nowMinutes === null || (!isToday && !isLastNight)) return;
+    const now = isToday ? nowMinutes : nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
+    if (now == null || now < startMinutes || now > endMinutes) return;
+    if (Date.now() - lastManualScroll.current < 3 * 60_000) return;
+    const want = Math.max(0, ((now - 60 - startMinutes) / 60) * PX_PER_HOUR);
+    if (Math.abs(el.scrollLeft - want) < 4) return;
+    autoScrolling.current = true;
+    el.scrollTo({ left: want, behavior: "smooth" });
+  }, [nowMinutes, isToday, isLastNight, startMinutes, endMinutes]);
 
   async function handleDrop(toTableId: string, e: React.DragEvent) {
     e.preventDefault();
@@ -409,14 +429,15 @@ export function DiaryGrid({
         }}
         onClick={(e) => openPopover(booking, e, fromTableId)}
         title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
-        className={`absolute top-1 bottom-1 flex cursor-pointer flex-col overflow-hidden rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"} ${booking.checkedOutAt ? "opacity-50" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
+        className={`absolute top-0.5 bottom-0.5 flex cursor-pointer flex-col overflow-clip rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"} ${booking.checkedOutAt ? "opacity-50" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
         style={{ left: `${pctLeft(toMinutes(booking.startTime))}%`, width: `${pctWidth(toMinutes(booking.startTime), toMinutes(booking.endTime))}%` }}
       >
         <span
-          className="flex items-center justify-between gap-1 px-2 py-0.5 text-[10px] font-semibold text-white"
+          className="flex items-center justify-between gap-1 px-2 py-px text-[10px] font-semibold leading-tight text-white"
           style={{ background: colourForBookingType(booking.bookingTypeName, booking.bookingTypeColor) }}
         >
-          <span className="truncate">{!isPrimary ? `↳ ${booking.bookingTypeName}` : booking.bookingTypeName}</span>
+          {/* Sticks beside the table names when the block starts off to the left, so a running booking still shows who it is. */}
+          <span className="sticky left-[184px] truncate">{!isPrimary ? `↳ ${booking.bookingTypeName}` : booking.bookingTypeName}</span>
           <span className="flex shrink-0 items-center gap-1">
             {booking.allergy && <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="Allergy" />}
             {booking.occasion && <Cake className="h-2.5 w-2.5" strokeWidth={2.5} aria-label="Occasion" />}
@@ -430,10 +451,12 @@ export function DiaryGrid({
             ) : null}
           </span>
         </span>
-        <span className="flex flex-1 flex-col justify-center overflow-hidden px-2">
-          <span className="truncate font-medium">{booking.customerName}</span>
-          <span className="truncate opacity-80">
-            {booking.partySize} · {clock(booking.startTime)}
+        <span className="flex flex-1 items-center overflow-clip whitespace-nowrap px-2">
+          <span className="sticky left-[184px] flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium">{booking.customerName}</span>
+            <span className="shrink-0 opacity-80">
+              {booking.partySize} · {clock(booking.startTime)}
+            </span>
           </span>
         </span>
       </button>
@@ -501,13 +524,25 @@ export function DiaryGrid({
           and the tables down the side stay in view (sticky) wherever you are. */}
       <div
         ref={scroller}
-        onScroll={() => popover && setPopover(null)}
+        onScroll={() => {
+          if (popover) setPopover(null);
+          // Scrolls the grid makes itself (above) don't count as someone looking around.
+          if (autoScrolling.current) {
+            window.clearTimeout(autoScrollEnd.current);
+            autoScrollEnd.current = window.setTimeout(() => (autoScrolling.current = false), 800);
+          } else {
+            lastManualScroll.current = Date.now();
+          }
+        }}
         className="max-h-[calc(100dvh-9rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
       >
         <div className="min-w-full" style={{ width: TABLE_COL_PX + trackWidth }}>
           {/* Time axis */}
           <div className="sticky top-0 z-30 flex border-b border-zinc-200 bg-zinc-50 text-xs text-zinc-500">
-            <div className="sticky left-0 z-40 w-32 shrink-0 border-r border-zinc-200 bg-zinc-50 px-2 py-2.5 font-medium text-zinc-600">Table</div>
+            <div className="sticky left-0 z-40 flex w-44 shrink-0 items-center border-r border-zinc-200 bg-zinc-50 px-2 font-medium text-zinc-600">
+              <span className="flex-1">Table</span>
+              <span className="w-12 text-right">Seats</span>
+            </div>
             <div className="relative h-9 flex-none" style={{ width: trackWidth }}>
               {quarterMarks.map((m) =>
                 m % 30 === 0 ? (
@@ -546,11 +581,21 @@ export function DiaryGrid({
             </div>
           </div>
 
-          {tables.map((table) => {
+          {tables.map((table, i) => {
             const rowBookings = bookings.filter((b) => b.tableIds.includes(table.id));
+            // Tables come in fill order, grouped by area: a thin band names the area once instead of on every row.
+            const newArea = table.areaName && table.areaName !== tables[i - 1]?.areaName;
             return (
+              <Fragment key={table.id}>
+              {newArea && (
+                <div className="flex border-b border-zinc-200 bg-zinc-50/70">
+                  <div className="sticky left-0 z-20 w-44 shrink-0 bg-zinc-50 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    {table.areaName}
+                  </div>
+                  <div className="flex-none" style={{ width: trackWidth }} />
+                </div>
+              )}
               <div
-                key={table.id}
                 className={`flex border-b border-zinc-100 transition-colors last:border-0 ${
                   dragOverTableId === table.id ? "bg-[var(--accent-soft)]" : "hover:bg-zinc-50/60"
                 }`}
@@ -561,14 +606,16 @@ export function DiaryGrid({
                 onDragLeave={() => setDragOverTableId((cur) => (cur === table.id ? null : cur))}
                 onDrop={(e) => handleDrop(table.id, e)}
               >
-                <div className="sticky left-0 z-20 w-32 shrink-0 border-r border-zinc-200 bg-white px-2 py-3 text-sm">
-                  <div className="font-medium text-zinc-900">{table.label}</div>
-                  <div className="text-xs">
-                    <span className="font-semibold text-zinc-600">{seatsLabel(table)}</span>
-                    {table.areaName && <span className="text-zinc-400"> · {table.areaName}</span>}
-                  </div>
+                <div
+                  className="sticky left-0 z-20 flex w-44 shrink-0 items-center gap-2 border-r border-zinc-200 bg-white px-2 text-sm"
+                  title={`${table.label}, ${seatsLabel(table)}${table.areaName ? `, ${table.areaName}` : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium text-zinc-900">{table.label}</span>
+                  <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-zinc-500">
+                    {table.minCovers >= table.maxCovers ? table.maxCovers : `${table.minCovers}-${table.maxCovers}`}
+                  </span>
                 </div>
-                <div data-track className="relative h-16 flex-none" style={{ width: trackWidth }}>
+                <div data-track className="relative h-11 flex-none" style={{ width: trackWidth }}>
                   {quarterMarks.map((m) => (
                     <div
                       key={m}
@@ -605,6 +652,7 @@ export function DiaryGrid({
                   ))}
                 </div>
               </div>
+              </Fragment>
             );
           })}
         </div>

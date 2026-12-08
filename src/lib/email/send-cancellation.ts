@@ -1,0 +1,58 @@
+import { prisma } from "@/lib/db/client";
+import { sendVenueMail } from "./send";
+import { renderVenueEmail, type VenueBrand } from "./templates";
+import { logOutboundEmail } from "./log-message";
+import { resolveVenueLogoUrl } from "@/lib/venues/logo";
+import { clock } from "@/lib/time/clock";
+
+/**
+ * Tells the guest their booking is cancelled, when staff cancel it in
+ * BookMeIn: from Cancel booking, or by setting Status to Cancelled in
+ * Details. Sent for imported DesignMyNight bookings too: DesignMyNight
+ * doesn't know about a cancellation made here, so the guest would
+ * otherwise hear nothing.
+ */
+export async function sendCancellationEmail(
+  bookingId: string,
+  opts: { reason?: string | null; refunded?: boolean } = {},
+): Promise<"sent" | "skipped" | "failed"> {
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    select: {
+      id: true,
+      customerName: true,
+      customerEmail: true,
+      bookingRef: true,
+      date: true,
+      startTime: true,
+      venue: { select: { name: true, email: true, logoUrl: true, logoImageType: true, brandColorHex: true, address: true, phone: true, slug: true } },
+    },
+  });
+  if (!booking || !booking.customerEmail || !booking.venue.email) return "skipped";
+  const brand: VenueBrand = {
+    name: booking.venue.name,
+    logoUrl: resolveVenueLogoUrl(booking.venue),
+    brandColorHex: booking.venue.brandColorHex,
+    address: booking.venue.address,
+    phone: booking.venue.phone,
+    email: booking.venue.email,
+  };
+  const dateLabel = booking.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const rendered = renderVenueEmail(brand, {
+    heading: "Your booking has been cancelled",
+    intro: [
+      `Hi ${booking.customerName},`,
+      `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${clock(booking.startTime)} has been cancelled.${opts.reason ? ` ${opts.reason}` : ""}`,
+      ...(opts.refunded ? ["Anything you paid has been refunded to your card and should arrive within 5 to 10 working days."] : []),
+    ],
+    outro: ["Reply to this email if you have any questions."],
+  });
+  const subject = `Your booking${booking.bookingRef ? ` ${booking.bookingRef}` : ""} at ${booking.venue.name} is cancelled`;
+  const res = await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html });
+  if (!res.ok) {
+    console.error(`[cancellation-email] ${booking.id} not sent: ${res.error}`);
+    return "failed";
+  }
+  await logOutboundEmail(booking.id, subject, rendered.text);
+  return "sent";
+}
