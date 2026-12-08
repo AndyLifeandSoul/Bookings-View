@@ -216,7 +216,7 @@ export async function BookingDetailsBody({
           <CloseModalButton venueSlug={venueSlug} dateStr={booking.date.toISOString().slice(0, 10)} />
         )}
 
-        <div className="mt-3 flex items-start justify-between">
+        <div className="mt-3 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{booking.customerName}</h1>
             <p className="text-sm text-zinc-500">
@@ -246,8 +246,16 @@ export async function BookingDetailsBody({
                 Extras: {booking.addOns.map((a) => `${a.quantity > 1 ? `${a.quantity} x ` : ""}${a.nameSnapshot}`).join(", ")}
               </p>
             )}
-            {booking.staffNotes && <p className="mt-1 text-sm text-zinc-700">Staff note: {booking.staffNotes}</p>}
+            {booking.staffNotes && <p className="mt-1 whitespace-pre-line text-sm text-zinc-700">Staff note: {booking.staffNotes}</p>}
           </div>
+          <Link
+            href={`/staff/${venue.slug}/bookings/${booking.id}/print`}
+            target="_blank"
+            className={buttonStyles("secondary", "sm", "shrink-0")}
+          >
+            <Printer className="h-3.5 w-3.5" strokeWidth={2.25} />
+            Print sheet
+          </Link>
         </div>
 
         <Card className="mt-4 flex flex-wrap items-center gap-3">
@@ -529,7 +537,7 @@ export async function BookingDetailsBody({
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm text-zinc-500">Submitted by the customer.</p>
                   <Link
-                    href={`/staff/${venue.slug}/bookings/${booking.id}/pre-order/print`}
+                    href={`/staff/${venue.slug}/bookings/${booking.id}/print`}
                     target="_blank"
                     className={buttonStyles("secondary", "sm")}
                   >

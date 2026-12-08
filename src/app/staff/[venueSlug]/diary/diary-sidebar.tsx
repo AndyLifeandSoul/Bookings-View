@@ -145,9 +145,11 @@ function BookingIcons({ booking }: { booking: DiaryBooking }) {
           </StickyNote>
           <span
             role="tooltip"
-            className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden w-52 rounded-md border border-zinc-200 bg-white p-2 text-left text-xs font-normal text-zinc-700 normal-case [box-shadow:var(--shadow-md)] group-hover/note:block"
+            className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden w-60 rounded-md border border-zinc-200 bg-white p-2 text-left text-xs font-normal text-zinc-700 normal-case [box-shadow:var(--shadow-md)] group-hover/note:block"
           >
-            {booking.notes}
+            {/* Kept short: a long imported note would cover the diary. The full note is on the booking. */}
+            <span className="line-clamp-5 whitespace-pre-line break-words">{booking.notes}</span>
+            {booking.notes.length > 220 && <span className="mt-1 block font-medium text-zinc-500">Open the booking for the full note.</span>}
           </span>
         </span>
       )}

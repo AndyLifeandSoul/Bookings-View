@@ -351,7 +351,8 @@ export function DiaryGrid({
       : booking.checkedInAt
         ? " · checked in"
         : "";
-    const noteTitle = booking.notes ? ` · note: ${booking.notes}` : "";
+    // The browser's hover box has no size limit, so a long note is cut short here. The full note is on the booking.
+    const noteTitle = booking.notes ? ` · note: ${booking.notes.length > 160 ? `${booking.notes.slice(0, 157).trimEnd()}... (open the booking for the rest)` : booking.notes}` : "";
     const preOrderTitle = booking.hasPreOrder ? " · pre-order received" : "";
     const allergyTitle = booking.allergy ? ` · ALLERGY: ${booking.allergy}` : "";
     const occasionTitle = booking.occasion ? ` · ${booking.occasion.toLowerCase()}` : "";
