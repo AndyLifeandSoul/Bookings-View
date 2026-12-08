@@ -174,11 +174,11 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-sm font-medium text-zinc-700">Start date</span>
-                  <DateFieldSelect name="dateFrom" />
+                  <DateFieldSelect name="dateFrom" label="Closed from" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="text-sm font-medium text-zinc-700">End date</span>
-                  <DateFieldSelect name="dateTo" />
+                  <DateFieldSelect name="dateTo" label="Closed until" placeholder="Same day" clearable />
                 </label>
                 <label className="flex flex-1 flex-col gap-1">
                   <span className="text-sm font-medium text-zinc-700">Note (optional)</span>

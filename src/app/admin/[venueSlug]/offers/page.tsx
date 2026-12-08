@@ -75,11 +75,11 @@ function CodeFields({ code }: { code?: Code }) {
             First booking date
             <InfoTip>The days the booking is for, not when it&apos;s made. Leave blank for any day.</InfoTip>
           </span>
-          <DateSelect name="validFrom" label="First booking date" defaultValue={iso(code?.validFrom ?? null)} />
+          <DateSelect name="validFrom" label="First booking date" defaultValue={iso(code?.validFrom ?? null)} placeholder="Any day" clearable />
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">Last booking date</span>
-          <DateSelect name="validTo" label="Last booking date" defaultValue={iso(code?.validTo ?? null)} />
+          <DateSelect name="validTo" label="Last booking date" defaultValue={iso(code?.validTo ?? null)} placeholder="Any day" clearable />
         </div>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">Use limit</span>

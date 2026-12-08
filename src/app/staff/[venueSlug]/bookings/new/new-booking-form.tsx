@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createManualBooking, getTableAvailability, searchGuests, type GuestMatch } from "./actions";
-import { TimeFields, computeEndTime, type BookingTypeOption } from "./time-fields";
-import { Button } from "@/components/ui/button";
-import { DateSelect } from "@/components/date-select";
+import { computeEndTime, type BookingTypeOption } from "./time-fields";
+import { Armchair, CalendarDays, ClipboardCheck, Mail, Minus, Phone, Plus, UserRound } from "lucide-react";
+import { Button, buttonStyles } from "@/components/ui/button";
+import { DatePicker } from "@/components/date-picker";
+import { TimeSlotSelect } from "@/components/time-slot-select";
+import { shortDateLabel } from "@/components/ui/calendar";
 import { OCCASIONS } from "@/lib/bookings/occasions";
 
 export interface TableOption {
@@ -207,52 +210,99 @@ export function NewBookingForm({
     });
   }
 
-  const input = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm";
-  const sectionTitle = "text-xs font-semibold uppercase tracking-wide text-zinc-500";
+  const type = bookingTypes.find((t) => t.id === bookingTypeId);
+  const stayMinutes = toMins(endTime) - toMins(startTime);
+  const stayLabel = stayMinutes > 0 ? `${Math.floor(stayMinutes / 60) ? `${Math.floor(stayMinutes / 60)}h` : ""}${stayMinutes % 60 ? ` ${stayMinutes % 60}m` : ""}`.trim() : "";
+  const guests = Number(partySize) || 0;
+  const pickedLabels = [...tableIds].map((id) => tables.find((t) => t.id === id)?.label).filter(Boolean).join(" + ");
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="flex flex-col">
       {error && (
-        <p role="alert" className="animate-in rounded-lg border border-red-100 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger-soft-text)]">
+        <p role="alert" className="animate-in mb-4 rounded-xl border border-red-100 bg-[var(--danger-soft)] px-4 py-2.5 text-sm text-[var(--danger-soft-text)]">
           {error}
         </p>
       )}
 
-      <section className="flex flex-col gap-3">
-        <h2 className={sectionTitle}>When</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Date</span>
-            <DateSelect name="_date" defaultValue={date} onChange={(v) => v && setDate(v)} label="Booking date" />
+      <Section icon={CalendarDays} title="When">
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel>Booking type</FieldLabel>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Booking type">
+            {bookingTypes.map((t) => {
+              const on = t.id === bookingTypeId;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => handleBookingTypeChange(t.id)}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                    on
+                      ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm"
+                      : "border-zinc-300 bg-white text-zinc-700 hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  }`}
+                >
+                  {t.name}
+                </button>
+              );
+            })}
           </div>
-          <TimeFields
-            bookingTypes={bookingTypes}
-            bookingTypeId={bookingTypeId}
-            onBookingTypeChange={handleBookingTypeChange}
-            startTime={startTime}
-            onStartTimeChange={handleStartTimeChange}
-            endTime={endTime}
-            onEndTimeChange={setEndTime}
-          />
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Guests</span>
-            <input
-              type="number"
-              min={1}
-              required
-              inputMode="numeric"
-              value={partySize}
-              onChange={(e) => setPartySize(e.target.value)}
-              className={`${input} w-28`}
-            />
-          </label>
         </div>
-      </section>
+        <div className="grid gap-4 sm:grid-cols-[auto_1fr_1fr]">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Date</FieldLabel>
+            <DatePicker value={date} onChange={(v) => v && setDate(v)} label="Booking date" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Arrives</FieldLabel>
+            <TimeSlotSelect value={startTime} onChange={handleStartTimeChange} label="Arrival time" />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Leaves</FieldLabel>
+            <TimeSlotSelect value={endTime} onChange={setEndTime} label="Leaving time" hint={stayLabel} />
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel>Guests</FieldLabel>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex h-10 items-center overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
+              <button type="button" onClick={() => setPartySize(String(Math.max(1, guests - 1)))} aria-label="One fewer guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
+                <Minus className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+              <input
+                type="number"
+                min={1}
+                required
+                inputMode="numeric"
+                aria-label="Guests"
+                value={partySize}
+                onChange={(e) => setPartySize(e.target.value)}
+                className="h-full w-14 border-x border-zinc-200 text-center text-sm font-semibold tabular-nums text-zinc-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <button type="button" onClick={() => setPartySize(String(guests + 1))} aria-label="One more guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
+                <Plus className="h-4 w-4" strokeWidth={2.25} />
+              </button>
+            </div>
+            {[2, 4, 6, 8, 10].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => setPartySize(String(n))}
+                className={`h-8 min-w-8 rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
+                  guests === n ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]" : "text-zinc-500 hover:bg-zinc-100"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className={sectionTitle}>Guest</h2>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Name</span>
+      <Section icon={UserRound} title="Guest">
+        <div className="flex flex-col gap-1.5">
+          <FieldLabel>Name</FieldLabel>
           <input
             type="text"
             required
@@ -263,52 +313,57 @@ export function NewBookingForm({
               setPickedGuest(null);
               lookup(e.target.value);
             }}
-            className={input}
+            placeholder="Who's the booking for?"
+            className={field}
           />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Phone</span>
-            <input
-              type="tel"
-              autoComplete="off"
-              value={customerPhone}
-              onChange={(e) => {
-                setCustomerPhone(e.target.value);
-                setPickedGuest(null);
-                lookup(e.target.value);
-              }}
-              className={input}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Email</span>
-            <input
-              type="email"
-              autoComplete="off"
-              value={customerEmail}
-              onChange={(e) => {
-                setCustomerEmail(e.target.value);
-                setPickedGuest(null);
-                lookup(e.target.value);
-              }}
-              className={input}
-            />
-          </label>
         </div>
-        <p className="-mt-1 text-xs text-zinc-500">
-          {isToday ? "Contact details are optional for tonight." : "For a future date, add a phone number or email."}
-        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Phone</FieldLabel>
+            <IconInput icon={Phone}>
+              <input
+                type="tel"
+                autoComplete="off"
+                value={customerPhone}
+                onChange={(e) => {
+                  setCustomerPhone(e.target.value);
+                  setPickedGuest(null);
+                  lookup(e.target.value);
+                }}
+                className={`${field} pl-9`}
+              />
+            </IconInput>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Email</FieldLabel>
+            <IconInput icon={Mail}>
+              <input
+                type="email"
+                autoComplete="off"
+                value={customerEmail}
+                onChange={(e) => {
+                  setCustomerEmail(e.target.value);
+                  setPickedGuest(null);
+                  lookup(e.target.value);
+                }}
+                className={`${field} pl-9`}
+              />
+            </IconInput>
+          </div>
+        </div>
+        {!isToday && !customerPhone.trim() && !hasEmail && (
+          <p className="-mt-1 text-xs text-zinc-500">A future booking needs a phone number or email.</p>
+        )}
 
         {matches.length > 0 && (
-          <div className="rounded-lg border border-zinc-200 bg-white p-1 shadow-sm">
-            <p className="px-2 pt-1 text-xs font-medium text-zinc-500">Been in before?</p>
+          <div className="rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
+            <p className="px-2.5 pt-1.5 text-xs font-semibold text-zinc-500">Been in before?</p>
             {matches.map((g) => (
               <button
                 key={g.key}
                 type="button"
                 onClick={() => pickGuest(g)}
-                className="flex w-full flex-col items-start rounded-md px-2 py-1.5 text-left hover:bg-zinc-50"
+                className="flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-[var(--accent-soft)]/60"
               >
                 <span className="text-sm font-medium text-zinc-900">
                   {g.name}
@@ -327,7 +382,7 @@ export function NewBookingForm({
         )}
 
         {pickedGuest && (pickedGuest.allergies || pickedGuest.staffNotes || pickedGuest.noShows > 0) && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
             {pickedGuest.allergies && <p>Allergies on file: {pickedGuest.allergies}</p>}
             {pickedGuest.staffNotes && <p>Note: {pickedGuest.staffNotes}</p>}
             {pickedGuest.noShows > 0 && (
@@ -338,10 +393,10 @@ export function NewBookingForm({
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Occasion</span>
-            <select value={occasion} onChange={(e) => setOccasion(e.target.value)} className={input}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Occasion</FieldLabel>
+            <select value={occasion} onChange={(e) => setOccasion(e.target.value)} className={field}>
               <option value="">None</option>
               {OCCASIONS.map((o) => (
                 <option key={o.key} value={o.key}>
@@ -349,44 +404,40 @@ export function NewBookingForm({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Allergies or dietary needs</span>
-            <input type="text" value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} placeholder="e.g. nut allergy, 2 vegan" className={input} />
-          </label>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Allergies or dietary needs</FieldLabel>
+            <input type="text" value={dietaryNotes} onChange={(e) => setDietaryNotes(e.target.value)} placeholder="e.g. nut allergy, 2 vegan" className={field} />
+          </div>
         </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Guest&apos;s requests</span>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Anything they asked for" className={input} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-zinc-700">Staff note</span>
-          <textarea value={staffNotes} onChange={(e) => setStaffNotes(e.target.value)} rows={2} placeholder="Only staff see this" className={input} />
-        </label>
-      </section>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Guest&apos;s requests</FieldLabel>
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Anything they asked for" className={area} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Staff note</FieldLabel>
+            <textarea value={staffNotes} onChange={(e) => setStaffNotes(e.target.value)} rows={2} placeholder="Only staff see this" className={area} />
+          </div>
+        </div>
+      </Section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className={sectionTitle}>Tables</h2>
-          {tableIds.size > 0 && (
-            <span className="text-xs text-zinc-600">
-              {tableIds.size} picked, seats up to {pickedSeats}
-            </span>
-          )}
-        </div>
+      <Section
+        icon={Armchair}
+        title="Tables"
+        aside={tableIds.size > 0 ? <span className="text-xs font-medium text-zinc-600">{tableIds.size} picked, seats up to {pickedSeats}</span> : null}
+      >
         {tables.length === 0 ? (
           <p className="text-sm text-zinc-500">No tables set up yet. Add them in Settings, Tables and areas.</p>
         ) : (
           <>
             {removedNotice && <p className="text-xs text-[var(--danger-soft-text)]">{removedNotice}</p>}
             {recommendedTableIds.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-medium text-[var(--success-soft-text)]">Best fit: {recommendedLabel(recommendedTableIds, tables)}</span>
-                <button
-                  type="button"
-                  onClick={() => setTableIds(new Set(recommendedTableIds))}
-                  className="rounded-md border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-50"
-                >
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--success-soft)] px-3.5 py-2.5 text-sm">
+                <span className="text-[var(--success-soft-text)]">
+                  <span className="font-semibold">Best fit:</span> {recommendedLabel(recommendedTableIds, tables)}
+                </span>
+                <button type="button" onClick={() => setTableIds(new Set(recommendedTableIds))} className={buttonStyles("secondary", "sm")}>
                   Use this
                 </button>
               </div>
@@ -394,7 +445,7 @@ export function NewBookingForm({
             <div className="flex flex-col gap-3">
               {tablesByArea.map((group) => (
                 <div key={group.name} className="flex flex-col gap-1.5">
-                  {tablesByArea.length > 1 && <span className="text-xs font-medium text-zinc-500">{group.name}</span>}
+                  {tablesByArea.length > 1 && <span className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{group.name}</span>}
                   <div className="flex flex-wrap gap-1.5">
                     {group.tables.map((table) => {
                       const unavailable = unavailableTableIds.has(table.id);
@@ -403,26 +454,20 @@ export function NewBookingForm({
                       return (
                         <label
                           key={table.id}
-                          title={`Seats ${table.minCovers} to ${table.maxCovers}`}
-                          className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${
+                          title={unavailable ? "Booked at this time" : `Seats ${table.minCovers} to ${table.maxCovers}`}
+                          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${
                             unavailable
                               ? "cursor-not-allowed border-zinc-200 bg-zinc-50 text-zinc-400 line-through"
                               : selected
-                                ? "cursor-pointer border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-soft-text)]"
+                                ? "cursor-pointer border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm"
                                 : recommended
-                                  ? "cursor-pointer border-[var(--success-soft-text)]/40 bg-[var(--success-soft)]"
-                                  : "cursor-pointer border-zinc-300 bg-white hover:border-zinc-400"
+                                  ? "cursor-pointer border-[var(--success-soft-text)]/40 bg-[var(--success-soft)] text-zinc-900"
+                                  : "cursor-pointer border-zinc-300 bg-white text-zinc-800 hover:border-[var(--accent)]"
                           }`}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selected}
-                            disabled={unavailable}
-                            onChange={() => toggleTable(table.id)}
-                            className="sr-only"
-                          />
+                          <input type="checkbox" checked={selected} disabled={unavailable} onChange={() => toggleTable(table.id)} className="sr-only" />
                           <span className="font-medium">{table.label}</span>
-                          <span className="text-xs opacity-70">{table.maxCovers}</span>
+                          <span className={`text-xs tabular-nums ${selected ? "text-white/80" : "text-zinc-400"}`}>{table.maxCovers}</span>
                         </label>
                       );
                     })}
@@ -430,36 +475,103 @@ export function NewBookingForm({
                 </div>
               ))}
             </div>
-            <p className="text-xs text-zinc-500">Crossed out tables are already booked at this time. The number is how many each seats.</p>
           </>
         )}
-      </section>
+      </Section>
 
-      <section className="flex flex-col gap-3 border-t border-zinc-100 pt-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-zinc-700">Taken by</span>
-            <input type="text" value={takenByStaffName} onChange={(e) => setTakenByStaffName(e.target.value)} placeholder="Your name" className={input} />
-          </label>
-          <label className={`flex items-center gap-2 self-end pb-2 text-sm ${hasEmail ? "text-zinc-700" : "text-zinc-400"}`}>
+      <Section icon={ClipboardCheck} title="Finish" last>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel>Taken by</FieldLabel>
+            <input type="text" value={takenByStaffName} onChange={(e) => setTakenByStaffName(e.target.value)} placeholder="Your name" className={field} />
+          </div>
+          <label className={`flex items-center gap-2.5 self-end rounded-lg px-1 pb-2.5 text-sm ${hasEmail ? "text-zinc-800" : "text-zinc-400"}`}>
             <input
               type="checkbox"
               checked={sendEmail && hasEmail}
               disabled={!hasEmail}
               onChange={(e) => setSendEmail(e.target.checked)}
-              className="h-4 w-4 rounded border-zinc-300"
+              className="h-4 w-4 rounded border-zinc-300 accent-[var(--accent)]"
             />
             Email the guest a confirmation
           </label>
         </div>
-        <div>
-          <Button type="submit" disabled={isPending}>
-            {isPending ? "Adding..." : "Add booking"}
-          </Button>
-        </div>
-      </section>
+      </Section>
+
+      {/* Stays at the bottom of the panel: what's about to be booked, and the button. */}
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-zinc-200 bg-white/95 px-5 py-3.5 backdrop-blur">
+        <p className="min-w-0 text-sm text-zinc-600">
+          <span className="font-semibold text-zinc-900">{customerName.trim() || "New booking"}</span>
+          {" · "}
+          {shortDateLabel(date)}, {clockLabel(startTime)} to {clockLabel(endTime)}
+          {" · "}
+          {guests || "?"} {guests === 1 ? "guest" : "guests"}
+          {type ? ` · ${type.name}` : ""}
+          {pickedLabels ? ` · ${pickedLabels}` : ""}
+        </p>
+        <Button type="submit" disabled={isPending} className="px-5 py-2.5">
+          {isPending ? "Adding..." : "Add booking"}
+        </Button>
+      </div>
     </form>
   );
+}
+
+const field =
+  "h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 text-sm text-zinc-900 shadow-sm outline-none transition-colors placeholder:text-zinc-400 hover:border-zinc-400 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15";
+const area =
+  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm outline-none transition-colors placeholder:text-zinc-400 hover:border-zinc-400 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15";
+
+function Section({
+  icon: Icon,
+  title,
+  aside,
+  last = false,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  title: string;
+  aside?: React.ReactNode;
+  last?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`flex flex-col gap-4 py-5 first:pt-0 ${last ? "" : "border-b border-zinc-100"}`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
+          </span>
+          {title}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <span className="text-[13px] font-medium text-zinc-700">{children}</span>;
+}
+
+function IconInput({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string; strokeWidth?: number }>; children: React.ReactNode }) {
+  return (
+    <span className="relative block">
+      <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" strokeWidth={2} />
+      {children}
+    </span>
+  );
+}
+
+function toMins(t: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+}
+
+function clockLabel(t: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t);
+  return m ? `${String(Number(m[1]) % 24).padStart(2, "0")}:${m[2]}` : t;
 }
 
 function recommendedLabel(ids: string[], tables: TableOption[]): string {

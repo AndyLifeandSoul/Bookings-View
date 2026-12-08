@@ -68,7 +68,7 @@ export function EnquiryPanel({
             </label>
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium text-zinc-700">Follow up on</span>
-              <DateSelect name="followUpDate" defaultValue={booking.followUpDate?.toISOString().slice(0, 10)} label="Follow-up date" />
+              <DateSelect name="followUpDate" defaultValue={booking.followUpDate?.toISOString().slice(0, 10)} label="Follow-up date" placeholder="No follow-up" clearable />
             </div>
             <label className="flex flex-col gap-1">
               <span className="text-sm font-medium text-zinc-700">Rough budget (£)</span>

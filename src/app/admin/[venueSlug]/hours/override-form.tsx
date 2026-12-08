@@ -43,14 +43,14 @@ export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">From</span>
-          <DateFieldSelect name="dateFrom" defaultValue={initial?.dateFrom} />
+          <DateFieldSelect name="dateFrom" defaultValue={initial?.dateFrom} label="From" />
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-zinc-800">
             Until
             <InfoTip>Leave blank for a single day.</InfoTip>
           </span>
-          <DateFieldSelect name="dateTo" defaultValue={initial && initial.dateTo !== initial.dateFrom ? initial.dateTo : undefined} />
+          <DateFieldSelect name="dateTo" defaultValue={initial && initial.dateTo !== initial.dateFrom ? initial.dateTo : undefined} label="Until" placeholder="Same day" clearable />
         </div>
       </div>
 

@@ -92,11 +92,11 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-zinc-600">Booking from</span>
-            <DateSelect name="dateFrom" label="Booking from" defaultValue={params.dateFrom ?? ""} />
+            <DateSelect name="dateFrom" label="Booking from" defaultValue={params.dateFrom ?? ""} placeholder="Any date" clearable />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-zinc-600">Booking to</span>
-            <DateSelect name="dateTo" label="Booking to" defaultValue={params.dateTo ?? ""} />
+            <DateSelect name="dateTo" label="Booking to" defaultValue={params.dateTo ?? ""} placeholder="Any date" clearable />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-zinc-600">Birthday month</span>

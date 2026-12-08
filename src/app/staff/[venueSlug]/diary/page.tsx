@@ -79,7 +79,13 @@ export default async function DiaryPage({
     return { id: n.id, text: n.text, byLine: changed ? `Changed by ${n.updatedBy}, ${when}` : `${n.createdBy}, ${when}` };
   });
 
-  const diaryTables: DiaryTable[] = naturalSortTables(tables).map((t) => ({
+  // Each area's tables together, areas in the order their first table
+  // comes: a venue whose bar tables (T1, T2, T15, T16) share an area gets
+  // one "Ground Floor 2" band with all four, not the area split in two.
+  const sorted = naturalSortTables(tables);
+  const areaOrder = [...new Set(sorted.map((t) => t.area?.name ?? ""))];
+  const grouped = areaOrder.flatMap((name) => sorted.filter((t) => (t.area?.name ?? "") === name));
+  const diaryTables: DiaryTable[] = grouped.map((t) => ({
     id: t.id,
     label: t.label,
     areaName: t.area?.name ?? null,

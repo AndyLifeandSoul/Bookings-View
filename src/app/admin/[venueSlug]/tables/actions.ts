@@ -317,7 +317,8 @@ export async function addAreaClosure(formData: FormData): Promise<ActionResult> 
   if (!area) return { error: "Pick an area that belongs to this venue." };
 
   const dateFromStr = composeDate(formData, "dateFrom");
-  const dateToStr = composeDate(formData, "dateTo");
+  // A blank "until" means a single day, as on special dates.
+  const dateToStr = composeDate(formData, "dateTo") || composeDate(formData, "dateFrom");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateFromStr) || !/^\d{4}-\d{2}-\d{2}$/.test(dateToStr)) {
     return { error: "Choose a full start date and end date (day, month and year)." };
   }
