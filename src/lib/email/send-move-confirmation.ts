@@ -88,7 +88,7 @@ export async function sendMoveConfirmation(bookingId: string, actor: string): Pr
     console.error(`[move-confirmation] ${booking.id} not sent: ${result.error}`);
     return "failed";
   }
-  await logOutboundEmail(booking.id, rendered.subject, rendered.text);
+  await logOutboundEmail(booking.id, rendered.subject, rendered.text, "moved_confirmation");
   await logBookingEvent({ bookingId: booking.id, actor, kind: MOVE_KIND, detail: `New confirmation emailed to ${booking.customerEmail} (moved from DesignMyNight)` });
   return "sent";
 }

@@ -53,6 +53,6 @@ export async function sendCancellationEmail(
     console.error(`[cancellation-email] ${booking.id} not sent: ${res.error}`);
     return "failed";
   }
-  await logOutboundEmail(booking.id, subject, rendered.text);
+  await logOutboundEmail(booking.id, subject, rendered.text, "cancellation");
   return "sent";
 }

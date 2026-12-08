@@ -1494,6 +1494,12 @@ model Message {
   booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   direction   MessageDirection
   subject     String?
+  /// What an outbound email was, so the booking can show which emails the
+  /// guest has had: confirmation, enquiry_received, moved_confirmation,
+  /// reminder, thank_you, cancellation, change, payment, proposal,
+  /// pre_order, reply. Null on inbound messages and on rows from before
+  /// this existed (those are worked out from the subject).
+  kind        String?
   body        String
   /// Who sent an OUTBOUND message. Null for INBOUND (the customer has no
   /// StaffUser row) and null for OUTBOUND messages sent by an automated

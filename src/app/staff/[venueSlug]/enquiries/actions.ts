@@ -233,7 +233,7 @@ export async function sendProposal(formData: FormData): Promise<ActionResult> {
   const sent = booking.venue.email
     ? await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
     : { ok: false as const, error: "This venue has no email address set." };
-  if (sent.ok) await logOutboundEmail(booking.id, subject, rendered.text);
+  if (sent.ok) await logOutboundEmail(booking.id, subject, rendered.text, "proposal");
 
   await prisma.booking.update({ where: { id }, data: { enquiryStage: "PROPOSAL_SENT", proposalSentAt: new Date() } });
   await logBookingEvent({ bookingId: id, actor: who.name, kind: "proposal", detail: `Proposal sent${links.length ? ` with ${links.length} payment ${links.length === 1 ? "link" : "links"}` : ""}` });

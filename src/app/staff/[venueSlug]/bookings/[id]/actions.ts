@@ -425,6 +425,7 @@ export async function sendReply(formData: FormData): Promise<ActionResult> {
     data: {
       bookingId: id,
       direction: "OUTBOUND",
+      kind: "reply",
       subject,
       body,
       staffUserId: session?.staffUserId,
@@ -728,7 +729,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
       const emailResult = booking.venue.email
         ? await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
         : { ok: false as const };
-      if (emailResult.ok) await logOutboundEmail(booking.id, subject, rendered.text);
+      if (emailResult.ok) await logOutboundEmail(booking.id, subject, rendered.text, "payment");
     }
   } catch (err) {
     return { error: `Could not create the payment request: ${err instanceof Error ? err.message : String(err)}` };

@@ -127,7 +127,7 @@ export async function sendBookingConfirmationEmail(params: {
     console.error(`[booking-confirmation] ${params.bookingId} not sent: ${result.error}`);
     return "failed";
   }
-  await logOutboundEmail(params.bookingId, subject, rendered.text);
+  await logOutboundEmail(params.bookingId, subject, rendered.text, params.isEnquiry ? "enquiry_received" : "confirmation");
   return "sent";
 }
 

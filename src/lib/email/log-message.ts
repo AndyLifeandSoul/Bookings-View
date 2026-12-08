@@ -13,10 +13,24 @@ import { prisma } from "@/lib/db/client";
  * emails cron. read defaults to true (an outbound message needs no
  * attention), staffUserId stays null (no person sent it).
  */
-export async function logOutboundEmail(bookingId: string, subject: string, body: string): Promise<void> {
+/** What the email was, shown in the booking's email tracker (see lib/email/email-kinds.ts). Same values as lifeandsoul-bookings. */
+export type OutboundKind =
+  | "confirmation"
+  | "enquiry_received"
+  | "moved_confirmation"
+  | "reminder"
+  | "thank_you"
+  | "cancellation"
+  | "change"
+  | "payment"
+  | "proposal"
+  | "pre_order"
+  | "reply";
+
+export async function logOutboundEmail(bookingId: string, subject: string, body: string, kind?: OutboundKind): Promise<void> {
   try {
     await prisma.message.create({
-      data: { bookingId, direction: "OUTBOUND", subject, body, read: true },
+      data: { bookingId, direction: "OUTBOUND", subject, body, read: true, kind: kind ?? null },
     });
   } catch (err) {
     console.error(`Failed to log outbound email as a Message for booking ${bookingId}:`, err);

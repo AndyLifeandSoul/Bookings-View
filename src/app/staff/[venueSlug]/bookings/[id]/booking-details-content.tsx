@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CheckCircle2, Circle, Mail } from "lucide-react";
+import { EMAIL_KIND_LABEL, emailKind, type EmailKind } from "@/lib/email/email-kinds";
 import { ArrowLeft, LogIn, MessageSquare, Armchair, UtensilsCrossed, Printer, CreditCard, Clock, StickyNote, History, Ban, AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
@@ -203,6 +205,19 @@ export async function BookingDetailsBody({
   }
 
 
+  // Emails tracker (see the Messages section).
+  const sentEmails = booking.messages.filter((m) => m.direction === "OUTBOUND").slice().reverse();
+  const lastOf = (...kinds: EmailKind[]) => sentEmails.find((m) => kinds.includes(emailKind(m)))?.createdAt ?? null;
+  const milestones =
+    booking.status === "ENQUIRY"
+      ? [{ label: "Enquiry received", at: lastOf("enquiry_received") }]
+      : [
+          { label: "Confirmation", at: lastOf("confirmation", "moved_confirmation") },
+          { label: "Reminder", at: lastOf("reminder") },
+          ...(booking.status === "COMPLETED" || booking.checkedOutAt ? [{ label: "Thank you", at: lastOf("thank_you") }] : []),
+          ...(booking.status === "CANCELLED" ? [{ label: "Cancellation", at: lastOf("cancellation") }] : []),
+        ];
+
   return (
     <>
         {mode === "page" ? (
@@ -259,7 +274,7 @@ export async function BookingDetailsBody({
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
                 <input type="hidden" name="venueSlug" value={venue.slug} />
-                <SubmitButton label="Email confirmation" pendingLabel="Sending..." className={buttonStyles("ghost", "sm")} />
+                <SubmitButton label="Resend confirmation" pendingLabel="Sending..." className={buttonStyles("ghost", "sm")} />
               </ActionForm>
             )}
           </div>
@@ -949,6 +964,55 @@ export async function BookingDetailsBody({
               <MessageSquare className="h-4 w-4 text-zinc-400" strokeWidth={2.25} />
               Messages
             </h2>
+
+            {/* Which emails the guest has had, at a glance: the usual ones as ticks, then every email sent, newest first. */}
+            <Card className="mt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-900">
+                  <Mail className="h-4 w-4 text-[var(--accent)]" strokeWidth={2.25} />
+                  Emails to the guest
+                </h3>
+                {booking.status === "CONFIRMED" && booking.customerEmail && (
+                  <ActionForm needsName action={emailConfirmation}>
+                    <input type="hidden" name="id" value={booking.id} />
+                    <input type="hidden" name="venueId" value={venue.id} />
+                    <input type="hidden" name="venueSlug" value={venue.slug} />
+                    <SubmitButton label="Resend confirmation" pendingLabel="Sending..." className={buttonStyles("secondary", "sm")} />
+                  </ActionForm>
+                )}
+              </div>
+              {!booking.customerEmail ? (
+                <p className="mt-2 text-sm text-zinc-500">No email address on this booking, so nothing can be sent.</p>
+              ) : (
+                <>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {milestones.map((ms) => (
+                      <span
+                        key={ms.label}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
+                          ms.at ? "bg-[var(--success-soft)] text-[var(--success-soft-text)]" : "bg-zinc-100 text-zinc-500"
+                        }`}
+                      >
+                        {ms.at ? <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.25} /> : <Circle className="h-3.5 w-3.5" strokeWidth={2.25} />}
+                        {ms.label}
+                        <span className="font-normal opacity-80">{ms.at ? whenLabel(ms.at, venue.timezone) : "not sent"}</span>
+                      </span>
+                    ))}
+                  </div>
+                  {sentEmails.length > 0 && (
+                    <ol className="mt-3 flex flex-col divide-y divide-zinc-100 border-t border-zinc-100">
+                      {sentEmails.map((m) => (
+                        <li key={m.id} className="flex items-center gap-3 py-2 text-sm">
+                          <span className="w-36 shrink-0 text-xs tabular-nums text-zinc-500">{whenLabel(m.createdAt, venue.timezone)}</span>
+                          <span className="shrink-0 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--accent-soft-text)]">{EMAIL_KIND_LABEL[emailKind(m)]}</span>
+                          <span className="min-w-0 truncate text-zinc-600">{m.subject}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </>
+              )}
+            </Card>
             {booking.messages.length === 0 ? (
               <Card className="mt-3">
                 <p className="text-sm text-zinc-500">No messages for this booking yet.</p>
@@ -963,7 +1027,14 @@ export async function BookingDetailsBody({
                       </span>
                       <span>{message.createdAt.toLocaleString("en-GB", { timeZone: venue.timezone })}</span>
                     </div>
-                    {message.subject && <div className="mt-1 font-medium text-zinc-900">{message.subject}</div>}
+                    {message.subject && (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 font-medium text-zinc-900">
+                        {message.direction === "OUTBOUND" && (
+                          <span className="rounded-md bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--accent-soft-text)]">{EMAIL_KIND_LABEL[emailKind(message)]}</span>
+                        )}
+                        {message.subject}
+                      </div>
+                    )}
                     <p className="mt-1 whitespace-pre-wrap text-zinc-700">{message.body}</p>
                   </Card>
                 ))}
@@ -1043,4 +1114,9 @@ function statusBadgeClassName(status: PaymentStatus): string {
     case "FAILED":
       return `${base} bg-zinc-100 text-zinc-600`;
   }
+}
+
+/** "8 Dec, 12:20" in the venue's time zone. */
+function whenLabel(at: Date, timeZone: string): string {
+  return at.toLocaleString("en-GB", { timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
