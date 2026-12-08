@@ -358,6 +358,7 @@ export async function BookingDetailsBody({
           <section>
             <h2 className="text-base font-semibold tracking-tight text-zinc-900">Details</h2>
             <Card className="mt-3 flex flex-col gap-5">
+              {/* These are the guest's details, not the person signed in, so password managers are asked to leave them alone (their pop-ups can also get in the way of scrolling the panel). */}
               <ActionForm needsName key={booking.updatedAt.getTime()} action={updateBookingDetails} className="flex flex-col gap-4">
                 <input type="hidden" name="id" value={booking.id} />
                 <input type="hidden" name="venueId" value={venue.id} />
@@ -369,6 +370,7 @@ export async function BookingDetailsBody({
                     <input
                       type="text"
                       name="customerName"
+                      autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-np-ignore data-form-type="other"
                       required
                       defaultValue={booking.customerName}
                       className="rounded-md border border-zinc-300 px-3 py-2"
@@ -379,6 +381,7 @@ export async function BookingDetailsBody({
                     <input
                       type="email"
                       name="customerEmail"
+                      autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-np-ignore data-form-type="other"
                       defaultValue={booking.customerEmail ?? ""}
                       className="rounded-md border border-zinc-300 px-3 py-2"
                     />
@@ -388,6 +391,7 @@ export async function BookingDetailsBody({
                     <input
                       type="tel"
                       name="customerPhone"
+                      autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-np-ignore data-form-type="other"
                       defaultValue={booking.customerPhone ?? ""}
                       className="rounded-md border border-zinc-300 px-3 py-2"
                     />
@@ -467,7 +471,8 @@ export async function BookingDetailsBody({
                   {booking.source}. Created {booking.createdAt.toLocaleString("en-GB", { timeZone: venue.timezone })}.
                 </div>
 
-                <div>
+                {/* Stays in view at the bottom of the panel while the form is on screen, so Save is always reachable. */}
+                <div className="sticky bottom-0 z-10 -mx-5 border-t border-zinc-100 bg-white/95 px-5 py-3 backdrop-blur">
                   <SubmitButton label="Save changes" pendingLabel="Saving…" className={buttonStyles("primary", "md")} />
                 </div>
               </ActionForm>

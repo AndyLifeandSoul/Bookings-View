@@ -30,13 +30,28 @@ export function ModalOverlay({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [router]);
 
+  // While the panel is open the diary behind it can't scroll. Otherwise
+  // Safari can hand the trackpad to the page behind (it did after typing in
+  // a field), leaving the panel stuck and its Save button out of reach.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const before = { html: html.style.overflow, body: body.style.overflow };
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = before.html;
+      body.style.overflow = before.body;
+    };
+  }, []);
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="fixed inset-0 bg-zinc-900/30" onClick={() => router.back()} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
-        className="animate-in relative flex h-full w-full max-w-3xl flex-col overflow-y-auto bg-[var(--background)] px-4 py-8 shadow-2xl sm:px-8"
+        className="animate-in relative flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-y-auto overscroll-contain bg-[var(--background)] px-4 py-8 shadow-2xl [-webkit-overflow-scrolling:touch] sm:px-8"
       >
         {children}
       </div>
