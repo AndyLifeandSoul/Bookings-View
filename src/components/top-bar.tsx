@@ -3,6 +3,7 @@
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
   BarChart3,
   LayoutGrid,
@@ -92,8 +93,21 @@ export function TopBar({
   const fallbackHit = !exactHit && !prefixHit ? navItems.find((item) => item.fallback) : undefined;
   const activeHref = (exactHit ?? prefixHit ?? fallbackHit)?.href;
 
+  // Publishes the bar's height (it wraps to two lines on narrower screens)
+  // as --topbar-h, so the diary's sticky columns sit just under it.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--topbar-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className="sticky top-0 z-20 border-b border-zinc-800/80 bg-zinc-900/95 backdrop-blur supports-[backdrop-filter]:bg-zinc-900/85 print:hidden">
+    <div ref={bar} className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-900/95 backdrop-blur supports-[backdrop-filter]:bg-zinc-900/85 print:hidden">
       <div className="mx-auto flex max-w-7xl items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center text-white">
           <BrandLogo markSize={24} textClassName="text-[15px]" />

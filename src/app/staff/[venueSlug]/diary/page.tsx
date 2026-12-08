@@ -121,7 +121,7 @@ export default async function DiaryPage({
   const effectiveWindow = window.closed && diaryBookings.length > 0 ? widenToFit(diaryBookings) : window;
 
   return (
-    <div className="flex flex-1 flex-col px-4 py-8 sm:py-12">
+    <div className="flex flex-1 flex-col px-4 py-8 sm:py-12 lg:pb-3">
       <div className="animate-in mx-auto w-full max-w-7xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -201,10 +201,12 @@ export default async function DiaryPage({
             </Card>
           ) : (
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-              <aside className="w-full lg:w-64 lg:shrink-0">
+              {/* On a laptop both columns stick under the top bar and scroll on their own,
+                  so a long bookings list never drags the grid (and its time bar) off screen. */}
+              <aside className="w-full lg:sticky lg:top-[calc(var(--topbar-h,3.75rem)+0.75rem)] lg:max-h-[calc(100dvh-var(--topbar-h,3.75rem)-1.5rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:pb-1">
                 <DiarySidebar venueSlug={venue.slug} bookings={diaryBookings} tables={diaryTables} />
               </aside>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 lg:sticky lg:top-[calc(var(--topbar-h,3.75rem)+0.75rem)]">
                 <DiaryGrid
                   venueId={venue.id}
                   venueSlug={venue.slug}

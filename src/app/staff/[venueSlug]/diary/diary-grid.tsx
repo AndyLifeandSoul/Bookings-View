@@ -534,7 +534,7 @@ export function DiaryGrid({
             lastManualScroll.current = Date.now();
           }
         }}
-        className="max-h-[calc(100dvh-9rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
+        className="isolate max-h-[calc(100dvh-var(--topbar-h,3.75rem)-1.5rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
       >
         <div className="min-w-full" style={{ width: TABLE_COL_PX + trackWidth }}>
           {/* Time axis */}
