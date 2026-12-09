@@ -1,11 +1,13 @@
 "use client";
 
 import type { DayBlock } from "@/lib/staff/day-notices";
+import { OccasionBadge } from "@/components/occasion-badge";
+import { occasionLabel } from "@/lib/bookings/occasions";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Cake, Star } from "lucide-react";
+import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Star } from "lucide-react";
 import { moveBookingTable } from "./actions";
 import { checkInBooking, checkOutBooking, undoCheckOut } from "../bookings/[id]/actions";
 import { buttonStyles } from "@/components/ui/button";
@@ -410,7 +412,7 @@ export function DiaryGrid({
     const noteTitle = booking.notes ? ` · note: ${booking.notes.length > 160 ? `${booking.notes.slice(0, 157).trimEnd()}... (open the booking for the rest)` : booking.notes}` : "";
     const preOrderTitle = booking.hasPreOrder ? " · pre-order received" : "";
     const allergyTitle = booking.allergy ? ` · ALLERGY: ${booking.allergy}` : "";
-    const occasionTitle = booking.occasion ? ` · ${booking.occasion.toLowerCase()}` : "";
+    const occasionTitle = booking.occasion ? ` · ${occasionLabel(booking.occasion)}` : "";
     const tagTitle = booking.tags?.length ? ` · ${booking.tags.join(", ")}` : "";
     return (
       <button
@@ -440,7 +442,6 @@ export function DiaryGrid({
           <span className="sticky left-[184px] truncate">{!isPrimary ? `↳ ${booking.bookingTypeName}` : booking.bookingTypeName}</span>
           <span className="flex shrink-0 items-center gap-1">
             {booking.allergy && <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="Allergy" />}
-            {booking.occasion && <Cake className="h-2.5 w-2.5" strokeWidth={2.5} aria-label="Occasion" />}
             {booking.tags?.includes("VIP") && <Star className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="VIP" />}
             {booking.hasPreOrder && <UtensilsCrossed className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />}
             {booking.notes && <StickyNote className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />}
@@ -457,6 +458,7 @@ export function DiaryGrid({
             <span className="shrink-0 opacity-80">
               {booking.partySize} · {clock(booking.startTime)}
             </span>
+            {isPrimary && <OccasionBadge occasion={booking.occasion} size="xs" />}
           </span>
         </span>
       </button>
@@ -687,6 +689,7 @@ export function DiaryGrid({
                   {popover.booking.partySize} guests · {clock(popover.booking.startTime)}-{clock(popover.booking.endTime)} ·{" "}
                   {popover.booking.bookingTypeName}
                 </p>
+                {popover.booking.occasion && <OccasionBadge occasion={popover.booking.occasion} className="mt-1.5" />}
                 {popover.booking.allergy && (
                   <p className="mt-1.5 flex items-start gap-1 rounded bg-amber-50 px-1.5 py-1 text-xs font-medium text-amber-900">
                     <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" strokeWidth={2.5} />

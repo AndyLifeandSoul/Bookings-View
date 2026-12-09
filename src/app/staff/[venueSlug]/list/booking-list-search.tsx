@@ -1,5 +1,6 @@
 "use client";
 
+import { OccasionBadge } from "@/components/occasion-badge";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, CalendarX2, UtensilsCrossed } from "lucide-react";
@@ -19,6 +20,7 @@ export interface ListBooking {
   customerPhone: string | null;
   bookingRef: string | null;
   notes: string | null;
+  occasion: string | null;
   bookingType: { name: string };
   /** Present (non-null) once a customer has submitted a pre-order for this booking, see Booking.preOrder. Only its presence matters here, not its contents. */
   preOrder: { id: string } | null;
@@ -112,6 +114,7 @@ export function BookingListSearch({ bookings, venueSlug }: { bookings: ListBooki
                             >
                               {booking.customerName}
                             </Link>
+                            <OccasionBadge occasion={booking.occasion} size="xs" />
                             {booking.preOrder && (
                               <UtensilsCrossed
                                 className="h-3.5 w-3.5 shrink-0 text-[var(--success-soft-text)]"

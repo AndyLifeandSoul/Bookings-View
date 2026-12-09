@@ -33,6 +33,7 @@ export async function getUpcomingBookingsForVenue(venueId: string) {
       customerPhone: true,
       bookingRef: true,
       notes: true,
+      occasion: true,
       bookingType: { select: { name: true } },
       preOrder: { select: { id: true } },
     },

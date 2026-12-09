@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Circle, Mail } from "lucide-react";
+import { OccasionBadge } from "@/components/occasion-badge";
 import { EMAIL_KIND_LABEL, emailKind, type EmailKind } from "@/lib/email/email-kinds";
 import { ArrowLeft, LogIn, MessageSquare, Armchair, UtensilsCrossed, Printer, CreditCard, Clock, StickyNote, History, Ban, AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/db/client";
@@ -32,7 +33,7 @@ import {
 import { DateSelect } from "@/components/date-select";
 import { EnquiryPanel } from "./enquiry-panel";
 import { TimeSelect } from "@/components/time-select";
-import { OCCASIONS, occasionLabel } from "@/lib/bookings/occasions";
+import { OCCASIONS } from "@/lib/bookings/occasions";
 import { buildPreOrderLink } from "@/lib/pre-order/links";
 import { customerIdentity, getCustomerProfile, guestHistory } from "@/lib/admin/customer-record";
 import { GuestPanel } from "@/components/guest-panel";
@@ -241,7 +242,7 @@ export async function BookingDetailsBody({
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <span className={bookingStatusChip(booking.status)}>{booking.status.replace("_", " ").toLowerCase()}</span>
-              {booking.occasion && <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-xs font-medium text-violet-800">{occasionLabel(booking.occasion)}</span>}
+              {booking.occasion && <OccasionBadge occasion={booking.occasion} />}
               {booking.dietaryNotes && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900">
                   <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
