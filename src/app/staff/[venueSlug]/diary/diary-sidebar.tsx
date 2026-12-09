@@ -95,12 +95,12 @@ export function DiarySidebar({
                       <span className="truncate font-medium text-zinc-900">{b.customerName}</span>
                       <span className="shrink-0 text-xs tabular-nums text-zinc-500">{clock(b.startTime)}</span>
                     </span>
-                    {b.occasion && <OccasionBadge occasion={b.occasion} className="mt-1" />}
                     <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500">
                       <span>x{b.partySize}</span>
                       <span className="text-zinc-300">·</span>
                       <span className="truncate">{tableLabels(b, tablesById)}</span>
                       <BookingIcons booking={b} />
+                      {b.occasion && <OccasionBadge occasion={b.occasion} size="xs" className="ml-auto" />}
                     </span>
                   </span>
                 </Link>
