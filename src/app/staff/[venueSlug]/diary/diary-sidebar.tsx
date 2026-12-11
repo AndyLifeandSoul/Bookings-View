@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { MessageSquare, UtensilsCrossed, BadgePoundSterling, StickyNote } from "lucide-react";
+import { MessageSquare, UtensilsCrossed, BadgePoundSterling } from "lucide-react";
+import { NoteTip } from "@/components/note-tip";
 import { OccasionBadge } from "@/components/occasion-badge";
 import type { DiaryBooking, DiaryTable } from "./diary-grid";
 import { clock } from "@/lib/time/clock";
@@ -140,21 +141,7 @@ function BookingIcons({ booking }: { booking: DiaryBooking }) {
           <title>Payment received</title>
         </BadgePoundSterling>
       )}
-      {booking.notes && (
-        <span className="group/note relative flex items-center">
-          <StickyNote className="h-3.5 w-3.5 text-amber-500" strokeWidth={2.25} aria-label="Booking note">
-            <title>Booking note</title>
-          </StickyNote>
-          <span
-            role="tooltip"
-            className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 hidden w-60 rounded-md border border-zinc-200 bg-white p-2 text-left text-xs font-normal text-zinc-700 normal-case [box-shadow:var(--shadow-md)] group-hover/note:block"
-          >
-            {/* Kept short: a long imported note would cover the diary. The full note is on the booking. */}
-            <span className="line-clamp-5 whitespace-pre-line break-words">{booking.notes}</span>
-            {booking.notes.length > 220 && <span className="mt-1 block font-medium text-zinc-500">Open the booking for the full note.</span>}
-          </span>
-        </span>
-      )}
+      {booking.notes && <NoteTip note={booking.notes} />}
     </span>
   );
 }
