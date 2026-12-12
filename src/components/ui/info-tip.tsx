@@ -12,11 +12,17 @@ import { Info } from "lucide-react";
  *
  * The bubble is drawn in a portal with fixed positioning, so a card with
  * overflow hidden around the field can't cut it off.
+ *
+ * It is a span with a button role rather than a real <button>: a tip often
+ * sits inside a <label>, and a label passes clicks to the first button or
+ * field inside it. A real button there swallowed every click on the label,
+ * so the file picker on Import Bookings never opened and clicking a
+ * checkbox's text never ticked it.
  */
 export function InfoTip({ children, label = "More about this" }: { children: React.ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLSpanElement>(null);
   const pinned = useRef(false);
   const id = useId();
 
@@ -60,9 +66,10 @@ export function InfoTip({ children, label = "More about this" }: { children: Rea
 
   return (
     <>
-      <button
+      <span
         ref={button}
-        type="button"
+        role="button"
+        tabIndex={0}
         aria-label={label}
         aria-describedby={open ? id : undefined}
         aria-expanded={open}
@@ -80,10 +87,18 @@ export function InfoTip({ children, label = "More about this" }: { children: Rea
           if (pinned.current) show();
           else setOpen(false);
         }}
-        className="ml-1 inline-flex h-4 w-4 shrink-0 translate-y-[-1px] items-center justify-center rounded-full align-middle text-zinc-400 transition-colors hover:text-[var(--accent)] focus-visible:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          e.stopPropagation();
+          pinned.current = !open;
+          if (pinned.current) show();
+          else setOpen(false);
+        }}
+        className="ml-1 inline-flex cursor-help h-4 w-4 shrink-0 translate-y-[-1px] items-center justify-center rounded-full align-middle text-zinc-400 transition-colors hover:text-[var(--accent)] focus-visible:text-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       >
         <Info className="h-3.5 w-3.5" strokeWidth={2.25} />
-      </button>
+      </span>
       {open &&
         pos &&
         createPortal(
