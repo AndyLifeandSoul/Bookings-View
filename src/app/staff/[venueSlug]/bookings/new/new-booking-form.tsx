@@ -33,6 +33,18 @@ export interface TableOption {
  * Typing a name, email or phone looks up past guests, so a regular's
  * details, tags and allergies can be filled in with one tap.
  */
+
+/** Matches the server's cap in searchGuests (actions.ts). */
+const GUEST_LIMIT = 8;
+
+/** The same rules as the server search, for narrowing results already here. */
+function guestMatches(g: GuestMatch, query: string): boolean {
+  const digits = query.replace(/\D/g, "");
+  if (digits.length >= 4 && /^[+\d\s()-]+$/.test(query)) return (g.phone ?? "").replace(/\D/g, "").includes(digits);
+  const name = g.name.toLowerCase();
+  return name.startsWith(query) || name.includes(` ${query}`) || (query.length >= 3 && (g.email ?? "").toLowerCase().startsWith(query));
+}
+
 export function NewBookingForm({
   venueId,
   venueSlug,
@@ -140,26 +152,65 @@ export function NewBookingForm({
     return () => clearTimeout(timer);
   }, [venueId, date, startTime, endTime, bookingTypeId, partySize, tables]);
 
-  // Returning guest lookup on whichever contact field was typed in last.
+  // Live guest search on whichever contact field was typed in last, across
+  // every venue. Light on the server: it waits for a 150ms pause in typing,
+  // remembers every answer, and when a shorter search already returned the
+  // whole list (fewer than 8), a longer one ("An" then "And") is narrowed
+  // here in the browser without asking the server at all.
+  const searchCache = useRef(new Map<string, GuestMatch[]>());
+  const [activeMatch, setActiveMatch] = useState(-1);
+  function showMatches(found: GuestMatch[]) {
+    setMatches(found);
+    setActiveMatch(found.length ? 0 : -1);
+  }
   function lookup(q: string) {
-    const query = q.trim();
+    const query = q.trim().toLowerCase();
     const thisSearch = ++searchId.current;
-    if (query.length < 3) {
-      setMatches([]);
+    if (query.length < 2) {
+      showMatches([]);
       return;
+    }
+    const cached = searchCache.current.get(query);
+    if (cached) {
+      showMatches(cached);
+      return;
+    }
+    for (let n = query.length - 1; n >= 2; n--) {
+      const shorter = searchCache.current.get(query.slice(0, n));
+      if (shorter && shorter.length < GUEST_LIMIT) {
+        const narrowed = shorter.filter((g) => guestMatches(g, query));
+        searchCache.current.set(query, narrowed);
+        showMatches(narrowed);
+        return;
+      }
     }
     setTimeout(() => {
       if (thisSearch !== searchId.current) return;
       searchGuests(venueId, query).then((found) => {
-        if (thisSearch === searchId.current) setMatches(found);
+        searchCache.current.set(query, found);
+        if (thisSearch === searchId.current) showMatches(found);
       });
-    }, 250);
+    }, 150);
+  }
+  function onSearchKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (matches.length === 0) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      setActiveMatch((i) => (i + step + matches.length) % matches.length);
+    } else if (e.key === "Enter" && activeMatch >= 0) {
+      e.preventDefault();
+      pickGuest(matches[activeMatch]);
+    } else if (e.key === "Escape") {
+      searchId.current++;
+      showMatches([]);
+    }
   }
 
   function pickGuest(g: GuestMatch) {
     searchId.current++;
     setPickedGuest(g);
-    setMatches([]);
+    showMatches([]);
     setCustomerName(g.name);
     setCustomerEmail(g.email ?? "");
     setCustomerPhone(g.phone ?? "");
@@ -313,9 +364,42 @@ export function NewBookingForm({
               setPickedGuest(null);
               lookup(e.target.value);
             }}
-            placeholder="Who's the booking for?"
+            onKeyDown={onSearchKeys}
+            role="combobox"
+            aria-expanded={matches.length > 0}
+            aria-controls="guest-matches"
+            aria-autocomplete="list"
+            placeholder="Who's the booking for? Start typing to find a guest"
             className={field}
           />
+          {matches.length > 0 && (
+            <div id="guest-matches" role="listbox" className="rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
+              <p className="px-2.5 pt-1.5 text-xs font-semibold text-zinc-500">Been in before?</p>
+              {matches.map((g, i) => (
+                <button
+                  key={g.key}
+                  type="button"
+                  role="option"
+                  aria-selected={i === activeMatch}
+                  onMouseEnter={() => setActiveMatch(i)}
+                  onClick={() => pickGuest(g)}
+                  className={`flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left ${i === activeMatch ? "bg-[var(--accent-soft)]/70" : "hover:bg-[var(--accent-soft)]/60"}`}
+                >
+                  <span className="text-sm font-medium text-zinc-900">
+                    {g.name}
+                    {g.tags.map((t) => (
+                      <span key={t} className="ml-1.5 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-soft-text)]">
+                        {t}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="text-xs text-zinc-500">
+                    {[g.phone, g.email, `${g.visits} ${g.visits === 1 ? "visit" : "visits"}`, g.venues.slice(0, 3).join(", ")].filter(Boolean).join(" · ")}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
@@ -353,32 +437,6 @@ export function NewBookingForm({
         </div>
         {!isToday && !customerPhone.trim() && !hasEmail && (
           <p className="-mt-1 text-xs text-zinc-500">A future booking needs a phone number or email.</p>
-        )}
-
-        {matches.length > 0 && (
-          <div className="rounded-xl border border-zinc-200 bg-white p-1 shadow-sm">
-            <p className="px-2.5 pt-1.5 text-xs font-semibold text-zinc-500">Been in before?</p>
-            {matches.map((g) => (
-              <button
-                key={g.key}
-                type="button"
-                onClick={() => pickGuest(g)}
-                className="flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-[var(--accent-soft)]/60"
-              >
-                <span className="text-sm font-medium text-zinc-900">
-                  {g.name}
-                  {g.tags.map((t) => (
-                    <span key={t} className="ml-1.5 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-soft-text)]">
-                      {t}
-                    </span>
-                  ))}
-                </span>
-                <span className="text-xs text-zinc-500">
-                  {[g.phone, g.email, `${g.visits} ${g.visits === 1 ? "visit" : "visits"}`].filter(Boolean).join(" · ")}
-                </span>
-              </button>
-            ))}
-          </div>
         )}
 
         {pickedGuest && (pickedGuest.allergies || pickedGuest.staffNotes || pickedGuest.noShows > 0) && (

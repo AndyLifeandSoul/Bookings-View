@@ -212,69 +212,119 @@ export interface GuestMatch {
   staffNotes: string | null;
   visits: number;
   noShows: number;
+  /** Venues they've booked at, most recent first, e.g. ["DV8", "Rumba Congleton"]. */
+  venues: string[];
 }
 
+/** How many guests the Add booking form shows at once. */
+const GUEST_SEARCH_LIMIT = 8;
+
+const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+const digitsOf = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
+
 /**
- * Returning guest lookup for the Add booking form: past bookings at this
- * venue whose name, email or phone matches, newest first, one row per
- * guest, merged with any Customer record (tags, allergies, notes).
+ * Live guest search for the Add booking form, as staff type: guests whose
+ * name starts with what's typed (first name or surname), or whose email
+ * starts with it, or whose phone number contains it. Searches every venue
+ * in the company, not just this one, so a regular at one bar is found at
+ * another.
+ *
+ * Kept light because it runs on almost every keystroke:
+ * - it reads the Customer directory (one row per guest, rebuilt from the
+ *   bookings every night and indexed for exactly this kind of search),
+ *   plus only the last two days' bookings so today's new guests are found
+ *   before that nightly rebuild;
+ * - at most 8 guests come back, and the visit counts are worked out for
+ *   those 8 only;
+ * - the form waits for a short pause in typing and reuses earlier results
+ *   where it can (see new-booking-form.tsx), so most keystrokes never reach
+ *   the server.
  */
 export async function searchGuests(venueId: string, query: string): Promise<GuestMatch[]> {
   const access = await requireVenueAccess(venueId);
   if ("error" in access) return [];
-  const q = query.trim();
-  if (q.length < 3) return [];
-  const digits = q.replace(/\D/g, "");
-  const rows = await prisma.booking.findMany({
+  const q = query.trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { companyId: true } });
+  if (!venue) return [];
+  const companyId = venue.companyId;
+
+  const digits = digitsOf(q);
+  const isPhone = digits.length >= 4 && /^[+\d\s()-]+$/.test(q);
+  const customerWhere = isPhone
+    ? { phone: { contains: digits } }
+    : {
+        OR: [
+          { name: { startsWith: q, mode: "insensitive" as const } },
+          { name: { contains: ` ${q}`, mode: "insensitive" as const } },
+          ...(q.length >= 3 ? [{ email: { startsWith: q, mode: "insensitive" as const } }] : []),
+        ],
+      };
+  const bookingWhere = isPhone
+    ? { customerPhone: { contains: digits } }
+    : {
+        OR: [
+          { customerName: { startsWith: q, mode: "insensitive" as const } },
+          { customerName: { contains: ` ${q}`, mode: "insensitive" as const } },
+          ...(q.length >= 3 ? [{ customerEmail: { startsWith: q, mode: "insensitive" as const } }] : []),
+        ],
+      };
+  const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000);
+
+  const [customers, recent] = await Promise.all([
+    prisma.customer.findMany({
+      where: { companyId, ...customerWhere },
+      orderBy: { lastBookingDate: "desc" },
+      take: GUEST_SEARCH_LIMIT,
+      select: { email: true, phone: true, name: true, tags: true, allergies: true, staffNotes: true },
+    }),
+    prisma.booking.findMany({
+      where: { companyId, isWalkIn: false, createdAt: { gte: twoDaysAgo }, ...bookingWhere },
+      orderBy: { createdAt: "desc" },
+      take: GUEST_SEARCH_LIMIT,
+      select: { customerName: true, customerEmail: true, customerPhone: true },
+    }),
+  ]);
+
+  // One row per guest: by email, else phone, else name. Today's bookings first (freshest details).
+  const byKey = new Map<string, GuestMatch>();
+  const add = (m: Omit<GuestMatch, "key" | "visits" | "noShows" | "venues">) => {
+    const key = norm(m.email) || digitsOf(m.phone) || norm(m.name);
+    if (!key || byKey.has(key) || byKey.size >= GUEST_SEARCH_LIMIT) return;
+    byKey.set(key, { ...m, key, visits: 0, noShows: 0, venues: [] });
+  };
+  for (const b of recent) add({ name: b.customerName, email: b.customerEmail, phone: b.customerPhone, tags: [], allergies: null, staffNotes: null });
+  for (const c of customers) {
+    const key = norm(c.email) || digitsOf(c.phone) || norm(c.name);
+    const existing = byKey.get(key);
+    if (existing) Object.assign(existing, { tags: c.tags, allergies: c.allergies, staffNotes: c.staffNotes });
+    else add({ name: c.name, email: c.email, phone: c.phone, tags: c.tags, allergies: c.allergies, staffNotes: c.staffNotes });
+  }
+  const matches = [...byKey.values()];
+  if (matches.length === 0) return [];
+
+  // Visits, no-shows and venues, for just these guests.
+  const emails = matches.map((m) => norm(m.email)).filter(Boolean);
+  const phones = matches.filter((m) => !m.email && m.phone).map((m) => m.phone!);
+  const history = await prisma.booking.findMany({
     where: {
-      venueId,
+      companyId,
+      isWalkIn: false,
       OR: [
-        { customerName: { contains: q, mode: "insensitive" } },
-        { customerEmail: { contains: q, mode: "insensitive" } },
-        ...(digits.length >= 4 ? [{ customerPhone: { contains: digits.slice(-6) } }] : []),
+        ...(emails.length ? [{ customerEmail: { in: emails, mode: "insensitive" as const } }] : []),
+        ...(phones.length ? [{ customerPhone: { in: phones } }] : []),
       ],
     },
     orderBy: { date: "desc" },
-    take: 60,
-    select: { customerName: true, customerEmail: true, customerPhone: true, status: true },
+    take: 400,
+    select: { customerEmail: true, customerPhone: true, status: true, venue: { select: { name: true } } },
   });
-  const byKey = new Map<string, GuestMatch>();
-  for (const r of rows) {
-    const key = (r.customerEmail ?? "").toLowerCase() || (r.customerPhone ?? "").replace(/\s+/g, "") || r.customerName.toLowerCase();
-    const existing = byKey.get(key);
-    if (existing) {
-      if (r.status === "COMPLETED" || r.status === "CONFIRMED") existing.visits++;
-      if (r.status === "NO_SHOW") existing.noShows++;
-      continue;
-    }
-    if (byKey.size >= 6) continue;
-    byKey.set(key, {
-      key,
-      name: r.customerName,
-      email: r.customerEmail,
-      phone: r.customerPhone,
-      tags: [],
-      allergies: null,
-      staffNotes: null,
-      visits: r.status === "COMPLETED" || r.status === "CONFIRMED" ? 1 : 0,
-      noShows: r.status === "NO_SHOW" ? 1 : 0,
-    });
-  }
-  const matches = [...byKey.values()];
-  const emails = matches.map((m) => m.email?.toLowerCase()).filter((e): e is string => Boolean(e));
-  if (emails.length > 0) {
-    const customers = await prisma.customer.findMany({
-      where: { email: { in: emails } },
-      select: { email: true, tags: true, allergies: true, staffNotes: true },
-    });
-    for (const m of matches) {
-      const c = customers.find((x) => x.email === m.email?.toLowerCase());
-      if (c) {
-        m.tags = c.tags;
-        m.allergies = c.allergies;
-        m.staffNotes = c.staffNotes;
-      }
-    }
+  for (const h of history) {
+    const m = byKey.get(norm(h.customerEmail) || digitsOf(h.customerPhone));
+    if (!m) continue;
+    if (h.status === "COMPLETED" || h.status === "CONFIRMED") m.visits++;
+    if (h.status === "NO_SHOW") m.noShows++;
+    if (!m.venues.includes(h.venue.name)) m.venues.push(h.venue.name);
   }
   return matches;
 }
