@@ -28,7 +28,10 @@ export async function eraseCustomer(formData: FormData): Promise<ActionResult> {
 
   const email = String(formData.get("email") ?? "").trim() || null;
   const phone = String(formData.get("phone") ?? "").trim() || null;
-  const identity = customerIdentity(email, phone);
+  // Their newest booking, to find the guest record it's linked to.
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const linked = bookingId ? await prisma.booking.findUnique({ where: { id: bookingId }, select: { customerId: true } }) : null;
+  const identity = customerIdentity(email, phone, linked?.customerId ?? null);
   if (!identity) return { error: "This customer has no email or phone to identify them by, nothing to erase." };
 
   await eraseCustomerData(identity);
@@ -43,12 +46,13 @@ export async function eraseCustomer(formData: FormData): Promise<ActionResult> {
 export async function updateCustomerProfile(formData: FormData): Promise<ActionResult> {
   await requireAdminSession();
   const bookingId = String(formData.get("bookingId") ?? "");
-  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { customerName: true, customerEmail: true, customerPhone: true, date: true } });
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
   if (!booking) return { error: "That guest's booking no longer exists." };
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) return { error: "No email or phone to keep a guest record against." };
   await setCustomerProfile({
     identity,
+    bookingId,
     name: booking.customerName,
     seedBookingDate: booking.date,
     tags: tagsFromForm(formData),

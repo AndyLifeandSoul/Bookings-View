@@ -45,6 +45,7 @@ export default async function RunSheetPage({ params, searchParams }: { params: P
       status: true,
       customerName: true,
       customerPhone: true,
+      customerId: true,
       customerEmail: true,
       occasion: true,
       dietaryNotes: true,

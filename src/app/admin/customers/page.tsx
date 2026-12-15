@@ -164,7 +164,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                       <Badge variant={c.marketingOptIn ? "success" : "neutral"}>{c.marketingOptIn ? "Opted in" : "No"}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {(c.email || c.phone) && <EraseCustomerButton email={c.email} phone={c.phone} name={c.name} />}
+                      {(c.email || c.phone) && <EraseCustomerButton email={c.email} phone={c.phone} name={c.name} bookingId={c.latestBookingId} />}
                     </td>
                   </tr>
                 ))}

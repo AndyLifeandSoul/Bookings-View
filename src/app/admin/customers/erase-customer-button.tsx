@@ -16,10 +16,13 @@ export function EraseCustomerButton({
   email,
   phone,
   name,
+  bookingId,
 }: {
   email: string | null;
   phone: string | null;
   name: string;
+  /** Their newest booking, so the action can find the guest record it's linked to. */
+  bookingId: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [state, formAction, pending] = useActionState<ActionResult, FormData>(
@@ -43,6 +46,7 @@ export function EraseCustomerButton({
     <form action={formAction} className="flex flex-col items-end gap-1">
       <input type="hidden" name="email" value={email ?? ""} />
       <input type="hidden" name="phone" value={phone ?? ""} />
+      <input type="hidden" name="bookingId" value={bookingId} />
       <div className="flex items-center gap-3">
         <span className="text-xs text-zinc-500">Erase {name}&apos;s data permanently?</span>
         <button

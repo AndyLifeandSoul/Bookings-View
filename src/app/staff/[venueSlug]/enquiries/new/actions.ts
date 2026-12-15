@@ -14,6 +14,7 @@ import { sendBookingConfirmationEmail } from "@/lib/email/send-booking-confirmat
 import { logBookingEvent } from "@/lib/bookings/events";
 import { isOccasion } from "@/lib/bookings/occasions";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { linkBookingToGuest } from "@/lib/customers/link";
 
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
   const session = await getCurrentStaffSession();
@@ -124,6 +125,10 @@ export async function createManualEnquiry(formData: FormData): Promise<ActionRes
 
   const session = await getCurrentStaffSession();
   await logBookingEvent({ bookingId: booking.id, actor: (session && actorLabel(session, takenByStaffName)) ?? takenByStaffName, kind: "created", detail: `Enquiry taken for ${partySize} at ${clock(startTime)}` });
+
+  // File the booking against the guest's record (or start one). Never
+  // throws; anything missed is picked up by the nightly job.
+  await linkBookingToGuest(booking.id);
 
   // Send the branded "enquiry received" email and log it on the thread,
   // mirroring the customer widget. An enquiry always has an email (required

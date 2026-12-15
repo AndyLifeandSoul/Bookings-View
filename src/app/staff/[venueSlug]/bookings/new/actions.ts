@@ -17,6 +17,7 @@ import { canUseVenue } from "@/lib/staff/venue-access";
 import { actorLabel, sessionNeedsName } from "@/lib/staff/actor";
 import { nightRange } from "@/lib/bookings/night-time";
 import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
+import { linkBookingToGuest } from "@/lib/customers/link";
 
 /** Same "trust nothing but the session" shape as the booking-details actions - see that file's requireVenueAccess doc comment. */
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
@@ -165,6 +166,10 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
     kind: "created",
     detail: `Booked by staff for ${partySize} at ${clock(startTime)}`,
   });
+
+  // File the booking against the guest's record (or start one). Never
+  // throws; anything missed is picked up by the nightly job.
+  await linkBookingToGuest(booking.id);
 
   // Fire the branded confirmation to the customer and log it on the
   // booking's message thread, exactly as the customer widget does. No-ops

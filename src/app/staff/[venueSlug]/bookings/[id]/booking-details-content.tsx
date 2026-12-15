@@ -140,7 +140,7 @@ export async function BookingDetailsBody({
   // Persistent staff notes about this customer (Customer.staffNotes), keyed
   // on the booking's email/phone identity - shown and edited below when the
   // booking has an identity to hang them on. See customer-record.ts.
-  const customerIdentityKey = customerIdentity(booking.customerEmail, booking.customerPhone);
+  const customerIdentityKey = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   const [guestProfile, guestVisits] = customerIdentityKey
     ? await Promise.all([getCustomerProfile(customerIdentityKey), guestHistory(customerIdentityKey)])
     : [null, []];

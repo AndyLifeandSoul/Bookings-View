@@ -20,10 +20,10 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
   const { bookingId } = await params;
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true },
+    select: { id: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true, customerId: true },
   });
   if (!booking) notFound();
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) notFound();
   const [profile, visits] = await Promise.all([getCustomerProfile(identity), guestHistory(identity)]);
   const stats = guestStats(visits);

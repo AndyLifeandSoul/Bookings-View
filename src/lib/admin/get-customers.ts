@@ -26,7 +26,10 @@ export interface Customer {
 
 /**
  * One row per customer, across every venue they've booked at — the admin
- * Customers page's data source. Deduped by email (case-insensitively) when
+ * Customers page's data source. Bookings linked to a guest record (see
+ * lib/customers/link.ts) are grouped by that record and show its details,
+ * which are kept up to date as the guest books again. A booking not linked
+ * yet falls back to the old grouping: by email (case-insensitively) when
  * a booking has one; a booking with no email (a same-day manual "Add
  * booking" with only a phone number — see Booking.customerEmail's doc
  * comment) is deduped by phone instead, and one with neither is never
@@ -62,24 +65,37 @@ export async function getCustomers(filters: CustomerFilters): Promise<Customer[]
       marketingOptIn: true,
       date: true,
       venue: { select: { name: true } },
+      customer: { select: { id: true, name: true, email: true, phone: true, dateOfBirth: true, marketingOptIn: true } },
     },
   });
 
   const byKey = new Map<string, Customer>();
+  // email:/phone: keys seen on linked bookings, so an older booking that
+  // isn't linked yet joins the same row rather than appearing twice.
+  const alias = new Map<string, string>();
   for (const b of bookings) {
-    const key = b.customerEmail
-      ? `email:${b.customerEmail.toLowerCase()}`
-      : b.customerPhone
-        ? `phone:${b.customerPhone.replace(/\s+/g, "")}`
-        : `booking:${b.id}`;
+    const emailKey = b.customerEmail ? `email:${b.customerEmail.toLowerCase()}` : null;
+    const phoneKey = b.customerPhone ? `phone:${b.customerPhone.replace(/\s+/g, "")}` : null;
+    let key: string;
+    if (b.customer) {
+      key = `guest:${b.customer.id}`;
+      for (const k of [emailKey, phoneKey]) if (k && !alias.has(k)) alias.set(k, key);
+    } else {
+      const legacy = emailKey ?? phoneKey;
+      key = (legacy && alias.get(legacy)) || legacy || `booking:${b.id}`;
+    }
     const existing = byKey.get(key);
     if (!existing) {
+      const g = b.customer;
       byKey.set(key, {
-        email: b.customerEmail,
-        name: b.customerName,
-        phone: b.customerPhone,
-        dateOfBirth: b.customerDateOfBirth,
-        marketingOptIn: b.marketingOptIn,
+        // A linked guest shows their record's details only: a record can
+        // lack an email the booking has (a partner booking from a shared
+        // inbox), and that email belongs to someone else.
+        email: g ? g.email : b.customerEmail,
+        name: g?.name ?? b.customerName,
+        phone: g ? g.phone : b.customerPhone,
+        dateOfBirth: g ? g.dateOfBirth : b.customerDateOfBirth,
+        marketingOptIn: g?.marketingOptIn ?? b.marketingOptIn,
         venueNames: [b.venue.name],
         bookingCount: 1,
         lastBookingDate: b.date,

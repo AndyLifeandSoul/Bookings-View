@@ -304,15 +304,15 @@ export async function updateCustomerNotes(formData: FormData): Promise<ActionRes
 
   const booking = await prisma.booking.findFirst({
     where: { id, venueId },
-    select: { customerName: true, customerEmail: true, customerPhone: true, date: true },
+    select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true },
   });
   if (!booking) return { error: "Booking not found for this venue." };
 
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) return { error: "This booking has no email or phone, so there's no customer to attach a note to." };
 
   const notes = String(formData.get("staffNotes") ?? "");
-  await setStaffNotes({ identity, name: booking.customerName, seedBookingDate: booking.date, notes });
+  await setStaffNotes({ identity, bookingId: id, name: booking.customerName, seedBookingDate: booking.date, notes });
 
   await logBookingEvent({ bookingId: id, actor: access.actor, kind: "notes", detail: "Guest notes updated" });
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
@@ -325,12 +325,13 @@ export async function updateGuestProfile(formData: FormData): Promise<ActionResu
   const venueSlug = String(formData.get("venueSlug") ?? "");
   const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
-  const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { customerName: true, customerEmail: true, customerPhone: true, date: true } });
+  const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
   if (!booking) return { error: "Booking not found for this venue." };
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) return { error: "This booking has no email or phone, so there's no guest record to save to." };
   await setCustomerProfile({
     identity,
+    bookingId: id,
     name: booking.customerName,
     seedBookingDate: booking.date,
     tags: tagsFromForm(formData),

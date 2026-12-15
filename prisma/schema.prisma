@@ -1062,6 +1062,13 @@ model Booking {
   followUpSentAt        DateTime?
   paymentReminderSentAt DateTime?
 
+  /// The guest record this booking belongs to, set when the booking is
+  /// made (and by the nightly job for anything older) using the rule in
+  /// lib/customers/match.ts. Null for walk-ins, bookings with no email or
+  /// phone, and anything not linked yet.
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
   bookingTables  BookingTable[]
   payments       Payment[]
   amendments     BookingAmendment[]
@@ -1115,6 +1122,7 @@ model Booking {
 
   @@index([venueId, date])
   @@index([companyId])
+  @@index([customerId])
 }
 
 /// Join table so a booking can span multiple combined tables.
@@ -1812,6 +1820,10 @@ model Customer {
   /// plain index for lookup, not a DB-level uniqueness guarantee the
   /// reconciliation job would otherwise have to work around.
   phone String?
+  /// phone reduced to digits with +44 turned into a leading 0 (see
+  /// phoneKey in lib/customers/match.ts), so the same number typed two
+  /// ways still finds this guest.
+  phoneKey String?
 
   name           String
   dateOfBirth    DateTime? @db.Date
@@ -1839,7 +1851,10 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  bookings Booking[]
+
   @@index([phone])
+  @@index([companyId, phoneKey])
   /// Fast "starts with" search on name and email as staff type into the
   /// Add booking form (trigram index, so it also finds a surname).
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Customer_name_trgm_idx")
