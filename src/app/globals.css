@@ -163,6 +163,39 @@ textarea:hover:not(:disabled, :focus) {
   scrollbar-color: #d4d4d8 transparent;
 }
 
+/* The diary grid's own scroll bars: easy to spot and grab (a tinted track
+ * with a darker handle), without the full chunky OS default. Chrome and
+ * Safari use the ::-webkit rules; Firefox only takes colours and "auto". */
+.diary-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: #71717a #f4f4f5;
+}
+@supports selector(::-webkit-scrollbar) {
+  .diary-scroll {
+    scrollbar-width: unset;
+    scrollbar-color: unset;
+  }
+  .diary-scroll::-webkit-scrollbar {
+    height: 12px;
+    width: 12px;
+  }
+  .diary-scroll::-webkit-scrollbar-track {
+    background: #f4f4f5;
+    border-top: 1px solid #e4e4e7;
+  }
+  .diary-scroll::-webkit-scrollbar-thumb {
+    background: #a1a1aa;
+    border: 3px solid #f4f4f5;
+    border-radius: 999px;
+  }
+  .diary-scroll::-webkit-scrollbar-thumb:hover {
+    background: #71717a;
+  }
+  .diary-scroll::-webkit-scrollbar-corner {
+    background: #f4f4f5;
+  }
+}
+
 /* ---------------------------------------------------------------------
  * Motion. Small, purposeful, and consistent rather than decorative, a
  * page's main content fades/lifts in once on load (feels alive without

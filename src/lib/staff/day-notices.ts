@@ -36,7 +36,7 @@ function span(start: string, end: string): { startMinutes: number; endMinutes: n
   return { startMinutes: s, endMinutes: e };
 }
 
-export async function getDayNotices(venueId: string, date: Date): Promise<{ notices: DayNotice[]; blocks: DayBlock[] }> {
+export async function getDayNotices(venueId: string, date: Date): Promise<{ notices: DayNotice[]; blocks: DayBlock[]; closedAreas: string[] }> {
   const inRange = { dateFrom: { lte: date }, dateTo: { gte: date } };
   const [overrides, typeOverrides, areaClosures] = await Promise.all([
     prisma.openingHoursOverride.findMany({ where: { venueId, ...inRange }, orderBy: [{ startTime: "asc" }, { createdAt: "asc" }] }),
@@ -81,5 +81,6 @@ export async function getDayNotices(venueId: string, date: Date): Promise<{ noti
     notices.push({ kind: "area-closed", title: `${a.area.name} closed`, note: a.note?.trim() || null });
   }
 
-  return { notices, blocks };
+  // Closed areas' rows are shaded red on the diary grid, so nobody seats people there by hand.
+  return { notices, blocks, closedAreas: [...new Set(areaClosures.map((a) => a.area.name))] };
 }

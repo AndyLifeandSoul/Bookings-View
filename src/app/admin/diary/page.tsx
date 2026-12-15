@@ -19,7 +19,7 @@ export default async function AdminDiaryPickerPage() {
   return (
     // See admin/page.tsx's doc comment, every direct child of /admin
     // supplies its own padding, this one was missing it.
-    <div className="animate-in mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Diary</h1>
 
       {venues.length === 0 ? (

@@ -29,7 +29,7 @@ export default async function MessagesPage({ params }: { params: Promise<{ venue
   });
 
   return (
-    <div className="animate-in mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
       <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Messages</h1>
 
       {bookings.length === 0 ? (

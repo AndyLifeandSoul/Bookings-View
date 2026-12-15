@@ -7,8 +7,8 @@ import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Star } from "lucide-react";
-import { moveBookingTable } from "./actions";
+import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Star, ArrowLeftRight, Layers } from "lucide-react";
+import { moveBookingTable, swapBookingTables, type MoveResult } from "./actions";
 import { checkInBooking, checkOutBooking, undoCheckOut } from "../bookings/[id]/actions";
 import { buttonStyles } from "@/components/ui/button";
 import { clock } from "@/lib/time/clock";
@@ -75,6 +75,9 @@ function colourForBookingType(bookingTypeName: string, explicitColor: string | n
   return FALLBACK_PALETTE[hash % FALLBACK_PALETTE.length];
 }
 
+/** Once a party is checked in, the block turns solid so staff can see at a glance who is here. */
+const CHECKED_IN_COLORS = "bg-emerald-600 border-emerald-700 text-white";
+
 const STATUS_COLORS: Record<string, string> = {
   CONFIRMED: "bg-green-100 border-green-300 text-green-900",
   PENDING_PAYMENT: "bg-amber-100 border-amber-300 text-amber-900",
@@ -97,8 +100,43 @@ interface DragPayload {
   startTime?: string;
 }
 
-/** Width of one hour on the grid: 60px per quarter hour, so gaps are easy to see and tap. */
-const PX_PER_HOUR = 240;
+/**
+ * Zoom: how much of the day fits across the screen. "1 hr" for fine detail,
+ * "4 hrs" for running service (the default), "Full day" for the whole
+ * opening window at once with no sideways scrolling.
+ */
+type Zoom = "1h" | "4h" | "day";
+const ZOOMS: { key: Zoom; label: string; hours: number | null }[] = [
+  { key: "1h", label: "1 hr", hours: 1 },
+  { key: "4h", label: "4 hrs", hours: 4 },
+  { key: "day", label: "Full day", hours: null },
+];
+const ZOOM_KEY = "diary-zoom";
+/** Before the grid has measured the screen: one hour is 240px. */
+const FALLBACK_PX_PER_HOUR = 240;
+/** A row's height, and the extra each additional booking sharing the table adds. */
+const ROW_PX = 44;
+const EXTRA_LANE_PX = 30;
+/** Red stripes for times and tables that are closed off. */
+const CLOSED_STRIPES = "repeating-linear-gradient(135deg, rgba(239,68,68,0.16) 0 6px, rgba(239,68,68,0.05) 6px 12px)";
+
+/**
+ * Bookings sharing one table at the same time (staff mid-shuffle) are laid
+ * out in lanes, one above the other, instead of hiding each other.
+ */
+function laneLayout(rowBookings: DiaryBooking[]): { lane: Map<string, number>; lanes: number } {
+  const sorted = [...rowBookings].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+  const laneEnds: number[] = [];
+  const lane = new Map<string, number>();
+  for (const b of sorted) {
+    const start = toMinutes(b.startTime);
+    let i = laneEnds.findIndex((end) => end <= start);
+    if (i === -1) i = laneEnds.length;
+    laneEnds[i] = toMinutes(b.endTime);
+    lane.set(b.id, i);
+  }
+  return { lane, lanes: Math.max(1, laneEnds.length) };
+}
 /** The table column (name and seats side by side), w-44. */
 const TABLE_COL_PX = 176;
 const hhmm = (m: number) => `${String(Math.floor((m / 60) % 24)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -113,6 +151,7 @@ export function DiaryGrid({
   isToday,
   isLastNight = false,
   blocks = [],
+  closedAreas = [],
   dateKey = "",
 }: {
   venueId: string;
@@ -127,6 +166,8 @@ export function DiaryGrid({
   isLastNight?: boolean;
   /** No-arrivals times set in Admin (special dates), marked so staff don't seat new arrivals in them by hand. */
   blocks?: DayBlock[];
+  /** Areas closed for the day (Admin, Tables & Areas): their rows are shaded red. */
+  closedAreas?: string[];
   /** The diary's date, so the grid knows when to scroll itself to the right time again. */
   dateKey?: string;
 }) {
@@ -137,6 +178,47 @@ export function DiaryGrid({
   const [dragOverTableId, setDragOverTableId] = useState<string | null>(null);
   const dragging = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState<Zoom>("4h");
+  // Each screen remembers its own zoom (a bar laptop and a kitchen tablet want different ones).
+  useEffect(() => {
+    function load() {
+      try {
+        const saved = window.localStorage.getItem(ZOOM_KEY);
+        if (saved === "1h" || saved === "4h" || saved === "day") setZoom(saved);
+      } catch {
+        // Private browsing or blocked storage: stay on the default.
+      }
+    }
+    load();
+  }, []);
+  function chooseZoom(z: Zoom) {
+    setZoom(z);
+    try {
+      window.localStorage.setItem(ZOOM_KEY, z);
+    } catch {
+      // Not saved, still applied for now.
+    }
+  }
+  /** Width the timeline has on screen (the grid minus the table column), measured so zoom fits the screen it's on. */
+  const [viewport, setViewport] = useState(0);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setViewport(Math.max(0, el.clientWidth - TABLE_COL_PX));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [clashPrompt, setClashPrompt] = useState<{
+    bookingId: string;
+    customerName: string;
+    fromTableId: string | null;
+    toTableId: string;
+    newStartTime?: string;
+    actedBy: string;
+    clash: NonNullable<MoveResult["clash"]>;
+  } | null>(null);
   // Minutes-since-midnight for "right now", re-read every 30s so the line
   // creeps across the grid in real time rather than freezing at page load -
   // this is what turns the diary from a static plan into something that
@@ -174,8 +256,8 @@ export function DiaryGrid({
   // a change is saving, so the grid never shifts under their hand.
   const busy = useRef(false);
   useEffect(() => {
-    busy.current = !!popover || isPending || isTogglingArrival;
-  }, [popover, isPending, isTogglingArrival]);
+    busy.current = !!popover || !!clashPrompt || isPending || isTogglingArrival;
+  }, [popover, clashPrompt, isPending, isTogglingArrival]);
   useEffect(() => {
     function refresh() {
       if (document.visibilityState !== "visible" || dragging.current || busy.current) return;
@@ -202,19 +284,28 @@ export function DiaryGrid({
   }, [popover]);
 
   const span = Math.max(endMinutes - startMinutes, 60);
-  // A fixed width per hour, so 15 minutes always looks the same size
-  // whatever the venue's hours: a long day (DV8, 12:00 to 02:00) scrolls
-  // sideways instead of squashing every gap together.
-  const trackWidth = Math.round((span / 60) * PX_PER_HOUR);
+  // The zoom decides how many hours fit across the screen; a long day
+  // (DV8, 12:00 to 02:00) scrolls sideways at "1 hr" and "4 hrs" instead of
+  // squashing every gap together, and fits whole at "Full day".
+  const zoomHours = ZOOMS.find((z) => z.key === zoom)?.hours ?? null;
+  const hoursAcross = zoomHours == null ? span / 60 : Math.min(zoomHours, span / 60);
+  const pxPerHour = viewport > 0 ? viewport / hoursAcross : FALLBACK_PX_PER_HOUR;
+  const trackWidth = Math.max(Math.round((span / 60) * pxPerHour), viewport);
+  // Time labels as close together as the zoom leaves room for.
+  const labelEvery = pxPerHour >= 480 ? 15 : pxPerHour >= 140 ? 30 : pxPerHour >= 70 ? 60 : 120;
   const quarterMarks: number[] = [];
   for (let m = Math.ceil(startMinutes / 15) * 15; m <= endMinutes; m += 15) quarterMarks.push(m);
 
-  const unassigned = bookings.filter((b) => b.tableIds.length === 0);
+  // Checked-out parties have left: they come off the grid (they're still in
+  // the list's Finished section, where a mistaken check-out can be undone).
+  const gridBookings = bookings.filter((b) => !b.checkedOutAt);
+  const unassigned = gridBookings.filter((b) => b.tableIds.length === 0);
+  const closedAreaSet = new Set(closedAreas);
 
   // Open each day scrolled to where the action is: an hour before now on
   // tonight's diary, otherwise just before the first booking. Only when the
   // day changes, never while someone is working on the grid.
-  const firstStart = bookings.reduce<number | null>((min, b) => {
+  const firstStart = gridBookings.reduce<number | null>((min, b) => {
     const m = toMinutes(b.startTime);
     return min == null || m < min ? m : min;
   }, null);
@@ -224,15 +315,15 @@ export function DiaryGrid({
   const autoScrollEnd = useRef<number | undefined>(undefined);
   useEffect(() => {
     const el = scroller.current;
-    const key = `${dateKey}|${startMinutes}|${endMinutes}`;
-    if (!el || scrolledFor.current === key) return;
+    const key = `${dateKey}|${startMinutes}|${endMinutes}|${zoom}`;
+    if (!el || viewport === 0 || scrolledFor.current === key) return;
     if ((isToday || isLastNight) && nowMinutes === null) return; // wait for the clock
     scrolledFor.current = key;
     const now = isToday ? nowMinutes : isLastNight && nowMinutes != null && nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
     const target = now != null && now >= startMinutes && now <= endMinutes ? now - 60 : firstStart != null ? firstStart - 30 : startMinutes;
     autoScrolling.current = true;
-    el.scrollLeft = Math.max(0, ((target - startMinutes) / 60) * PX_PER_HOUR);
-  }, [dateKey, startMinutes, endMinutes, isToday, isLastNight, nowMinutes, firstStart]);
+    el.scrollLeft = Math.max(0, ((target - startMinutes) / 60) * pxPerHour);
+  }, [dateKey, startMinutes, endMinutes, isToday, isLastNight, nowMinutes, firstStart, zoom, viewport, pxPerHour]);
 
   // Tonight's diary moves along with the clock: every tick it keeps "now"
   // about an hour in from the left, so the screen behind the bar never
@@ -244,11 +335,13 @@ export function DiaryGrid({
     const now = isToday ? nowMinutes : nowMinutes < 12 * 60 ? nowMinutes + 1440 : null;
     if (now == null || now < startMinutes || now > endMinutes) return;
     if (Date.now() - lastManualScroll.current < 3 * 60_000) return;
-    const want = Math.max(0, ((now - 60 - startMinutes) / 60) * PX_PER_HOUR);
+    // An hour back from now, or a quarter of the view at "1 hr".
+    const lead = Math.min(60, (hoursAcross * 60) / 4);
+    const want = Math.max(0, ((now - lead - startMinutes) / 60) * pxPerHour);
     if (Math.abs(el.scrollLeft - want) < 4) return;
     autoScrolling.current = true;
     el.scrollTo({ left: want, behavior: "smooth" });
-  }, [nowMinutes, isToday, isLastNight, startMinutes, endMinutes]);
+  }, [nowMinutes, isToday, isLastNight, startMinutes, endMinutes, pxPerHour, hoursAcross]);
 
   async function handleDrop(toTableId: string, e: React.DragEvent) {
     e.preventDefault();
@@ -291,11 +384,30 @@ export function DiaryGrid({
     setError(null);
     startTransition(async () => {
       const result = await moveBookingTable({ bookingId, fromTableId, toTableId, venueId, venueSlug, newStartTime, actedBy });
-      if (!result.ok) setError(result.error ?? "Couldn't move that booking.");
+      if (!result.ok && result.clash) {
+        // The table is taken then: ask whether to swap the two or share the table for now.
+        const name = bookings.find((b) => b.id === bookingId)?.customerName ?? "This booking";
+        setPopover(null);
+        setClashPrompt({ bookingId, customerName: name, fromTableId, toTableId, newStartTime, actedBy, clash: result.clash });
+      } else if (!result.ok) setError(result.error ?? "Couldn't move that booking.");
       else {
         setPopover(null);
         router.refresh();
       }
+    });
+  }
+
+  function resolveClash(choice: "swap" | "share") {
+    const p = clashPrompt;
+    if (!p) return;
+    setClashPrompt(null);
+    startTransition(async () => {
+      const result =
+        choice === "swap" && p.fromTableId
+          ? await swapBookingTables({ bookingId: p.bookingId, fromTableId: p.fromTableId, otherBookingId: p.clash.bookingId, toTableId: p.toTableId, venueId, venueSlug, actedBy: p.actedBy })
+          : await moveBookingTable({ bookingId: p.bookingId, fromTableId: p.fromTableId, toTableId: p.toTableId, venueId, venueSlug, newStartTime: p.newStartTime, actedBy: p.actedBy, allowOverlap: true });
+      if (!result.ok) setError(result.error ?? "Couldn't move that booking.");
+      else router.refresh();
     });
   }
 
@@ -387,9 +499,14 @@ export function DiaryGrid({
     booking,
     fromTableId,
     isPrimary,
+    lane = 0,
+    lanes = 1,
   }: {
     booking: DiaryBooking;
     fromTableId: string | null;
+    /** Which lane of a shared row this block sits in, and how many lanes the row has. */
+    lane?: number;
+    lanes?: number;
     /**
      * A combined booking (tableIds.length > 1) shows on every table it
      * spans, but only its first/primary table gets the full-colour
@@ -400,9 +517,6 @@ export function DiaryGrid({
      */
     isPrimary: boolean;
   }) {
-    // Checked-out bookings stay on the grid (so staff can see what just left)
-    // but are dimmed and badged "OUT" since their table is already free
-    // again server-side - see Booking.checkedOutAt.
     const checkInOutTitle = booking.checkedOutAt
       ? " · checked out, table free"
       : booking.checkedInAt
@@ -431,8 +545,15 @@ export function DiaryGrid({
         }}
         onClick={(e) => openPopover(booking, e, fromTableId)}
         title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
-        className={`absolute top-0.5 bottom-0.5 flex cursor-pointer flex-col overflow-clip rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700"} ${booking.checkedOutAt ? "opacity-50" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
-        style={{ left: `${pctLeft(toMinutes(booking.startTime))}%`, width: `${pctWidth(toMinutes(booking.startTime), toMinutes(booking.endTime))}%` }}
+        className={`absolute flex cursor-pointer flex-col overflow-clip rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${
+          booking.checkedInAt ? CHECKED_IN_COLORS : (STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700")
+        } ${lanes > 1 ? "ring-2 ring-red-500" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
+        style={{
+          left: `${pctLeft(toMinutes(booking.startTime))}%`,
+          width: `${pctWidth(toMinutes(booking.startTime), toMinutes(booking.endTime))}%`,
+          top: `calc(${(lane / lanes) * 100}% + 2px)`,
+          height: `calc(${100 / lanes}% - 4px)`,
+        }}
       >
         <span
           className="flex items-center justify-between gap-1 px-2 py-px text-[10px] font-semibold leading-tight text-white"
@@ -453,12 +574,17 @@ export function DiaryGrid({
           </span>
         </span>
         <span className="flex flex-1 items-center overflow-clip whitespace-nowrap px-2">
+          {/* The name comes first and keeps its room on a narrow block (zoomed out); size, time and occasion give way. */}
           <span className="sticky left-[184px] flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-medium">{booking.customerName}</span>
-            <span className="shrink-0 opacity-80">
+            <span className="max-w-full shrink-0 truncate font-medium">{booking.customerName}</span>
+            <span className="min-w-0 shrink truncate opacity-80">
               {booking.partySize} · {clock(booking.startTime)}
             </span>
-            {isPrimary && <OccasionBadge occasion={booking.occasion} size="xs" />}
+            {isPrimary && booking.occasion && (
+              <span className="flex min-w-0 shrink overflow-hidden">
+                <OccasionBadge occasion={booking.occasion} size="xs" />
+              </span>
+            )}
           </span>
         </span>
       </button>
@@ -522,6 +648,33 @@ export function DiaryGrid({
         </div>
       )}
 
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-4 rounded-sm border border-green-300 bg-green-100" /> Booked
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-4 rounded-sm border border-emerald-700 bg-emerald-600" /> Checked in
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-4 rounded-sm border border-red-300" style={{ backgroundImage: CLOSED_STRIPES }} /> Closed or no arrivals
+          </span>
+        </div>
+        <div role="group" aria-label="Zoom" className="flex items-center rounded-lg border border-zinc-200 bg-white p-0.5 text-xs font-medium shadow-sm">
+          {ZOOMS.map((z) => (
+            <button
+              key={z.key}
+              type="button"
+              aria-pressed={zoom === z.key}
+              onClick={() => chooseZoom(z.key)}
+              className={`rounded-md px-2.5 py-1 transition-colors ${zoom === z.key ? "bg-[var(--accent)] text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
+            >
+              {z.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Scrolls both ways inside its own box, so the times along the top
           and the tables down the side stay in view (sticky) wherever you are. */}
       <div
@@ -536,7 +689,7 @@ export function DiaryGrid({
             lastManualScroll.current = Date.now();
           }
         }}
-        className="isolate max-h-[calc(100dvh-var(--topbar-h,3.75rem)-1.5rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
+        className="diary-scroll isolate max-h-[calc(100dvh-var(--topbar-h,3.75rem)-4.25rem)] overflow-auto overscroll-contain rounded-2xl border border-zinc-200/80 bg-white [box-shadow:var(--shadow-sm)]"
       >
         <div className="min-w-full" style={{ width: TABLE_COL_PX + trackWidth }}>
           {/* Time axis */}
@@ -547,23 +700,23 @@ export function DiaryGrid({
             </div>
             <div className="relative h-9 flex-none" style={{ width: trackWidth }}>
               {quarterMarks.map((m) =>
-                m % 30 === 0 ? (
+                m % labelEvery === 0 ? (
                   <span
                     key={m}
-                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 tabular-nums ${m % 60 === 0 ? "font-semibold text-zinc-800" : "text-[10px] text-zinc-400"}`}
+                    className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 tabular-nums ${m % 60 === 0 ? "font-semibold text-zinc-800" : "text-[10px] font-medium text-zinc-500"}`}
                     style={{ left: `${pctLeft(m)}%` }}
                   >
                     {hhmm(m)}
                   </span>
                 ) : (
-                  <span key={m} className="absolute bottom-0 h-1.5 w-px bg-zinc-300" style={{ left: `${pctLeft(m)}%` }} />
+                  <span key={m} className={`absolute bottom-0 w-px ${m % 60 === 0 ? "h-3 bg-zinc-500" : "h-1.5 bg-zinc-400"}`} style={{ left: `${pctLeft(m)}%` }} />
                 ),
               )}
               {visibleBlocks.map((b, i) => (
                 <span
                   key={`bh${i}`}
                   title={b.label}
-                  className="absolute inset-y-1 flex items-center justify-center overflow-hidden rounded bg-rose-100 px-1 text-[10px] font-semibold text-rose-700"
+                  className="absolute inset-y-1 flex items-center justify-center overflow-hidden rounded bg-red-100 px-1 text-[10px] font-semibold text-red-700 ring-1 ring-red-300"
                   style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
                 >
                   <span className="truncate">{b.label}</span>
@@ -584,22 +737,25 @@ export function DiaryGrid({
           </div>
 
           {tables.map((table, i) => {
-            const rowBookings = bookings.filter((b) => b.tableIds.includes(table.id));
+            const rowBookings = gridBookings.filter((b) => b.tableIds.includes(table.id));
+            const { lane, lanes } = laneLayout(rowBookings);
+            const areaClosed = !!table.areaName && closedAreaSet.has(table.areaName);
             // Tables come in fill order, grouped by area: a thin band names the area once instead of on every row.
             const newArea = table.areaName && table.areaName !== tables[i - 1]?.areaName;
             return (
               <Fragment key={table.id}>
               {newArea && (
                 <div className="flex border-b border-zinc-200 bg-zinc-50/70">
-                  <div className="sticky left-0 z-20 w-44 shrink-0 bg-zinc-50 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                    {table.areaName}
+                  <div className="sticky left-0 z-20 flex w-44 shrink-0 items-center gap-1.5 bg-zinc-50 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                    <span className="truncate">{table.areaName}</span>
+                    {areaClosed && <span className="shrink-0 rounded bg-red-100 px-1 py-px normal-case tracking-normal text-red-700">Closed today</span>}
                   </div>
                   <div className="flex-none" style={{ width: trackWidth }} />
                 </div>
               )}
               <div
-                className={`flex border-b border-zinc-100 transition-colors last:border-0 ${
-                  dragOverTableId === table.id ? "bg-[var(--accent-soft)]" : "hover:bg-zinc-50/60"
+                className={`flex border-b border-zinc-200 transition-colors last:border-0 ${
+                  dragOverTableId === table.id ? "bg-[var(--accent-soft)]" : lanes > 1 ? "bg-red-50" : "hover:bg-zinc-50/60"
                 }`}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -613,26 +769,36 @@ export function DiaryGrid({
                   title={`${table.label}, ${seatsLabel(table)}${table.areaName ? `, ${table.areaName}` : ""}`}
                 >
                   <span className="min-w-0 flex-1 truncate font-medium text-zinc-900">{table.label}</span>
+                  {lanes > 1 && (
+                    <span title="More than one booking on this table at once" className="flex shrink-0 items-center gap-0.5 rounded bg-red-600 px-1 py-px text-[10px] font-semibold text-white">
+                      <Layers className="h-2.5 w-2.5" strokeWidth={2.5} />
+                      {lanes}
+                    </span>
+                  )}
                   <span className="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-zinc-500">
                     {table.minCovers >= table.maxCovers ? table.maxCovers : `${table.minCovers}-${table.maxCovers}`}
                   </span>
                 </div>
-                <div data-track className="relative h-11 flex-none" style={{ width: trackWidth }}>
+                <div data-track className="relative flex-none" style={{ width: trackWidth, height: ROW_PX + EXTRA_LANE_PX * (lanes - 1) }}>
                   {quarterMarks.map((m) => (
                     <div
                       key={m}
-                      className={`absolute top-0 bottom-0 w-px ${m % 60 === 0 ? "bg-zinc-200" : m % 30 === 0 ? "bg-zinc-100" : "bg-zinc-100/50"}`}
+                      className={`absolute top-0 bottom-0 w-px ${m % 60 === 0 ? "bg-zinc-300" : m % 30 === 0 ? "bg-zinc-200" : "bg-zinc-100"}`}
                       style={{ left: `${pctLeft(m)}%` }}
                     />
                   ))}
-                  {visibleBlocks.map((b, i) => (
-                    <div
-                      key={`b${i}`}
-                      aria-hidden
-                      className="absolute inset-y-0 border-x border-dashed border-rose-300 bg-rose-50/50"
-                      style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%` }}
-                    />
-                  ))}
+                  {areaClosed ? (
+                    <div aria-hidden className="absolute inset-0" style={{ backgroundImage: CLOSED_STRIPES }} />
+                  ) : (
+                    visibleBlocks.map((b, i) => (
+                      <div
+                        key={`b${i}`}
+                        aria-hidden
+                        className="absolute inset-y-0 border-x border-red-300"
+                        style={{ left: `${pctLeft(b.startMinutes)}%`, width: `${pctWidth(b.startMinutes, b.endMinutes)}%`, backgroundImage: CLOSED_STRIPES }}
+                      />
+                    ))
+                  )}
                   {/* Live "now" line - the single biggest reason a diary
                       screen glanced at across a shift should feel alive
                       rather than like a static printed floor plan. Drawn
@@ -650,6 +816,8 @@ export function DiaryGrid({
                       booking={booking}
                       fromTableId={table.id}
                       isPrimary={table.id === booking.tableIds[0]}
+                      lane={lane.get(booking.id) ?? 0}
+                      lanes={lanes}
                     />
                   ))}
                 </div>
@@ -659,6 +827,49 @@ export function DiaryGrid({
           })}
         </div>
       </div>
+
+      {clashPrompt &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/30 p-4" onClick={() => setClashPrompt(null)}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="clash-title"
+              className="animate-in w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-4 [box-shadow:var(--shadow-lg)]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p id="clash-title" className="text-sm font-semibold text-zinc-900">
+                {clashPrompt.clash.tableLabel} is taken then
+              </p>
+              <p className="mt-1 text-sm text-zinc-600">
+                {clashPrompt.clash.customerName} is on {clashPrompt.clash.tableLabel} {clock(clashPrompt.clash.startTime)}-{clock(clashPrompt.clash.endTime)}. What would you like to do with {clashPrompt.customerName}?
+              </p>
+              <div className="mt-4 flex flex-col gap-2">
+                {clashPrompt.clash.canSwap && (
+                  <button type="button" onClick={() => resolveClash("swap")} className={buttonStyles("primary", "sm", "w-full justify-center")}>
+                    <ArrowLeftRight className="h-3.5 w-3.5" strokeWidth={2.25} />
+                    Swap their tables
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => resolveClash("share")}
+                  className={buttonStyles(clashPrompt.clash.canSwap ? "secondary" : "primary", "sm", "w-full justify-center")}
+                >
+                  <Layers className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  Put both on {clashPrompt.clash.tableLabel} for now
+                </button>
+                <button type="button" onClick={() => setClashPrompt(null)} className={buttonStyles("ghost", "sm", "w-full justify-center")}>
+                  Cancel
+                </button>
+              </div>
+              {!clashPrompt.clash.canSwap && (
+                <p className="mt-3 text-xs text-zinc-500">The table shows red until one of them is moved off it.</p>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {popover &&
         createPortal(

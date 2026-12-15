@@ -32,7 +32,7 @@ export default async function StaffAccountsPage() {
   const now = new Date();
 
   return (
-    <div className="animate-in mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
           <UserCog className="h-4.5 w-4.5" strokeWidth={2} />

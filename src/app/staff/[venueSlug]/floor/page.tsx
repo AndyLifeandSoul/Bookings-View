@@ -120,7 +120,7 @@ export default async function LiveFloorPage({
   const times = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 
   return (
-    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8">
+    <div className="animate-in mx-auto max-w-[1800px] px-4 py-8 sm:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Floor</h1>

@@ -65,7 +65,7 @@ export default async function StaffVenueLayout({
         rightExtra={
           <div className="flex items-center gap-3">
             {/* The switcher already shows the venue; the plain name is for logins with only one venue. */}
-            {venues.length <= 1 && <span className="hidden text-sm font-medium text-zinc-200 sm:inline">{venue.name}</span>}
+            {venues.length <= 1 && <span className="text-sm font-medium text-zinc-200">{venue.name}</span>}
             <VenueSwitcher venues={venues} currentSlug={venue.slug} variant="dark" attention={attention} />
             {session.role !== "STAFF" && (
               <Link

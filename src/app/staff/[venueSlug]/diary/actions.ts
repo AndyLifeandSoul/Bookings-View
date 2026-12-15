@@ -17,6 +17,14 @@ import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
 export interface MoveResult {
   ok: boolean;
   error?: string;
+  /**
+   * Set when the move was refused only because the table is taken then, so
+   * the diary can offer to swap the two bookings or put both on the table
+   * for now (staff shuffling tables mid-service). canSwap is true when the
+   * other booking is the only one in the way and a straight swap of the two
+   * tables makes sense (a table-to-table move, time unchanged).
+   */
+  clash?: { bookingId: string; customerName: string; tableLabel: string; startTime: string; endTime: string; canSwap: boolean };
 }
 
 /**
@@ -40,8 +48,15 @@ export async function moveBookingTable(params: {
   newStartTime?: string;
   /** Who is moving it, asked on a shared venue login (audit S4). */
   actedBy?: string;
+  /**
+   * Put it on the table even though another booking is there at the same
+   * time. Staff choose this from the diary when shuffling tables, so two
+   * bookings can share a row for a moment (the diary shows the overlap in
+   * red) instead of first parking one on an empty table.
+   */
+  allowOverlap?: boolean;
 }): Promise<MoveResult> {
-  const { bookingId, fromTableId, toTableId, venueId, venueSlug, newStartTime } = params;
+  const { bookingId, fromTableId, toTableId, venueId, venueSlug, newStartTime, allowOverlap } = params;
   if (fromTableId === toTableId && !newStartTime) return { ok: true };
 
   const session = await getCurrentStaffSession();
@@ -73,14 +88,35 @@ export async function moveBookingTable(params: {
   // Every table the booking will sit on after the move, checked at the (possibly new) time.
   const tablesAfter = [...new Set([...booking.bookingTables.map((t) => t.tableId).filter((t) => t !== fromTableId), toTableId])];
   // Check and move under the venue's lock for that night (audit D3).
-  const clash = await withVenueDayLock(venueId, booking.date, async (tx) => {
+  const shared: { with: string | null } = { with: null };
+  const clash = await withVenueDayLock(venueId, booking.date, async (tx): Promise<MoveResult | null> => {
     const conflicts = await findTableConflicts(
       { venueId, date: booking.date, startTime, endTime, tableIds: tablesAfter, excludeBookingId: bookingId },
       tx,
     );
     if (conflicts.length > 0) {
       const c = conflicts[0];
-      return `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).`;
+      // Only the table it's going to can be shared on purpose: a clash on
+      // one of its other tables (a combined booking) is a real problem.
+      const onlyTarget = conflicts.every((x) => x.tableId === toTableId);
+      if (!(allowOverlap && onlyTarget)) {
+        const others = new Set(conflicts.map((x) => x.bookingId));
+        return {
+          ok: false,
+          error: `${c.tableLabel} is already booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).`,
+          clash: onlyTarget
+            ? {
+                bookingId: c.bookingId,
+                customerName: c.customerName,
+                tableLabel: c.tableLabel,
+                startTime: c.startTime,
+                endTime: c.endTime,
+                canSwap: others.size === 1 && !!fromTableId && fromTableId !== toTableId && startTime === booking.startTime,
+              }
+            : undefined,
+        };
+      }
+      shared.with = [...new Set(conflicts.map((x) => x.customerName))].join(", ");
     }
     if (fromTableId && fromTableId !== toTableId) await tx.bookingTable.deleteMany({ where: { bookingId, tableId: fromTableId } });
     if (fromTableId !== toTableId && !booking.bookingTables.some((t) => t.tableId === toTableId)) {
@@ -89,17 +125,85 @@ export async function moveBookingTable(params: {
     if (startTime !== booking.startTime) await tx.booking.update({ where: { id: bookingId }, data: { startTime, endTime } });
     return null;
   });
-  if (clash) return { ok: false, error: clash };
+  if (clash) return clash;
   await logBookingEvent({
     bookingId,
     actor,
     kind: "moved",
-    detail: [fromTableId !== toTableId ? `moved to ${toTable.label}` : null, startTime !== booking.startTime ? `time changed to ${clock(startTime)} to ${clock(endTime)}` : null]
+    detail: [
+      fromTableId !== toTableId ? `moved to ${toTable.label}` : null,
+      startTime !== booking.startTime ? `time changed to ${clock(startTime)} to ${clock(endTime)}` : null,
+      shared.with ? `sharing the table with ${shared.with} for now` : null,
+    ]
       .filter(Boolean)
       .join(", ")
       .replace(/^./, (c) => c.toUpperCase()),
   });
 
+  revalidatePath(`/staff/${venueSlug}/diary`);
+  return { ok: true };
+}
+
+/**
+ * Swaps two bookings' tables in one go: the dragged booking takes the other
+ * one's table and the other one takes the table it came from. Saves staff
+ * parking one of them on an empty table first. Both bookings keep their
+ * times and any other tables they sit on. Refused if either would then clash
+ * with a third booking.
+ */
+export async function swapBookingTables(params: {
+  bookingId: string;
+  fromTableId: string;
+  otherBookingId: string;
+  toTableId: string;
+  venueId: string;
+  venueSlug: string;
+  actedBy?: string;
+}): Promise<MoveResult> {
+  const { bookingId, fromTableId, otherBookingId, toTableId, venueId, venueSlug } = params;
+  if (bookingId === otherBookingId || fromTableId === toTableId) return { ok: false, error: "Nothing to swap." };
+
+  const session = await getCurrentStaffSession();
+  if (!session) return { ok: false, error: "Not signed in." };
+  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+    return { ok: false, error: "That booking doesn't belong to your venue." };
+  }
+  const actor = actorLabel(session, params.actedBy);
+  if (!actor) return { ok: false, error: NAME_NEEDED };
+
+  const select = { id: true, date: true, startTime: true, endTime: true, customerName: true, bookingTables: { select: { tableId: true } } } as const;
+  const [a, b] = await Promise.all([
+    prisma.booking.findFirst({ where: { id: bookingId, venueId }, select }),
+    prisma.booking.findFirst({ where: { id: otherBookingId, venueId }, select }),
+  ]);
+  if (!a || !b) return { ok: false, error: "Booking not found for this venue." };
+  if (a.date.getTime() !== b.date.getTime()) return { ok: false, error: "Those bookings are on different days." };
+  if (!a.bookingTables.some((t) => t.tableId === fromTableId) || !b.bookingTables.some((t) => t.tableId === toTableId)) {
+    return { ok: false, error: "The diary was out of date. Refresh and try again." };
+  }
+  const tables = await prisma.table.findMany({ where: { id: { in: [fromTableId, toTableId] }, venueId }, select: { id: true, label: true } });
+  if (tables.length !== 2) return { ok: false, error: "Those tables don't belong to this venue." };
+  const label = (id: string) => tables.find((t) => t.id === id)?.label ?? "the table";
+
+  const aAfter = [...new Set([...a.bookingTables.map((t) => t.tableId).filter((t) => t !== fromTableId), toTableId])];
+  const bAfter = [...new Set([...b.bookingTables.map((t) => t.tableId).filter((t) => t !== toTableId), fromTableId])];
+
+  const problem = await withVenueDayLock(venueId, a.date, async (tx) => {
+    const both = new Set([a.id, b.id]);
+    const aClash = (await findTableConflicts({ venueId, date: a.date, startTime: a.startTime, endTime: a.endTime, tableIds: aAfter, excludeBookingId: a.id }, tx)).filter((c) => !both.has(c.bookingId));
+    const bClash = (await findTableConflicts({ venueId, date: b.date, startTime: b.startTime, endTime: b.endTime, tableIds: bAfter, excludeBookingId: b.id }, tx)).filter((c) => !both.has(c.bookingId));
+    const c = aClash[0] ?? bClash[0];
+    if (c) return `Can't swap: ${c.tableLabel} is also booked ${clock(c.startTime)}-${clock(c.endTime)} (${c.customerName}).`;
+    await tx.bookingTable.deleteMany({ where: { bookingId: a.id, tableId: fromTableId } });
+    await tx.bookingTable.deleteMany({ where: { bookingId: b.id, tableId: toTableId } });
+    if (!a.bookingTables.some((t) => t.tableId === toTableId)) await tx.bookingTable.create({ data: { bookingId: a.id, tableId: toTableId } });
+    if (!b.bookingTables.some((t) => t.tableId === fromTableId)) await tx.bookingTable.create({ data: { bookingId: b.id, tableId: fromTableId } });
+    return null;
+  });
+  if (problem) return { ok: false, error: problem };
+
+  await logBookingEvent({ bookingId: a.id, actor, kind: "moved", detail: `Moved to ${label(toTableId)}, swapped with ${b.customerName}` });
+  await logBookingEvent({ bookingId: b.id, actor, kind: "moved", detail: `Moved to ${label(fromTableId)}, swapped with ${a.customerName}` });
   revalidatePath(`/staff/${venueSlug}/diary`);
   return { ok: true };
 }

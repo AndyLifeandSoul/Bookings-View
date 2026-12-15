@@ -39,7 +39,7 @@ export default async function AdminVenueLayout({
   return (
     <>
       <div className="border-b border-zinc-200 bg-white/80 px-4 py-4 backdrop-blur sm:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Link href="/admin/settings" className="text-sm text-zinc-400 transition-colors hover:text-zinc-700">
               Settings
@@ -49,12 +49,12 @@ export default async function AdminVenueLayout({
           </div>
           <VenueSwitcher venues={venues} currentSlug={venue.slug} />
         </div>
-        <div className="mx-auto mt-4 max-w-4xl">
+        <div className="mx-auto mt-4 max-w-6xl">
           <PillNav items={nav} />
         </div>
       </div>
       <div className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
-        <div className="animate-in mx-auto max-w-4xl">{children}</div>
+        <div className="animate-in mx-auto max-w-6xl">{children}</div>
       </div>
     </>
   );

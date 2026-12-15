@@ -121,8 +121,8 @@ export default async function DiaryPage({
   const effectiveWindow = window.closed && diaryBookings.length > 0 ? widenToFit(diaryBookings) : window;
 
   return (
-    <div className="flex flex-1 flex-col px-4 py-8 sm:py-12 lg:pb-3">
-      <div className="animate-in mx-auto w-full max-w-7xl">
+    <div className="flex flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:pb-3">
+      <div className="animate-in w-full">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{venue.name} Table diary</h1>
@@ -215,6 +215,7 @@ export default async function DiaryPage({
                   startMinutes={effectiveWindow.startMinutes}
                   endMinutes={effectiveWindow.endMinutes}
                   blocks={dayInfo.blocks}
+                  closedAreas={dayInfo.closedAreas}
                   dateKey={dateStr}
                   isToday={isToday}
                   isLastNight={isLastNight}

@@ -78,7 +78,7 @@ export default async function EnquiriesPage({
   ];
 
   return (
-    <div className="animate-in mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-[1800px] px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Enquiries</h1>

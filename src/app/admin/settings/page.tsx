@@ -29,7 +29,7 @@ export default async function SettingsVenuePickerPage() {
   return (
     // See admin/page.tsx's doc comment, every direct child of /admin
     // supplies its own padding, this one was missing it.
-    <div className="animate-in mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Settings</h1>
         <div className="flex flex-wrap items-center gap-2">

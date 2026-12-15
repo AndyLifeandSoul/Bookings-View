@@ -154,7 +154,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const exportQs = new URLSearchParams({ ...(venueId ? { venueId } : {}), from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) }).toString();
 
   return (
-    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Reports</h1>
