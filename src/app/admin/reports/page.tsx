@@ -6,6 +6,7 @@ import { summarise, type Count } from "@/lib/reports/summarise";
 import { occasionLabel } from "@/lib/bookings/occasions";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ReportTabs } from "./report-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -162,10 +163,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             {venueId ? venues.find((v) => v.id === venueId)?.name : "All venues"}, bookings for {fmt(from)} to {fmt(to)}.
           </p>
         </div>
-        <a href={`/api/admin/payments-export?${exportQs}`} className={buttonStyles("secondary", "sm")}>
-          <Download className="h-3.5 w-3.5" strokeWidth={2.25} />
-          Payments CSV
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <ReportTabs active="overview" venueId={venueId} />
+          <a href={`/api/admin/payments-export?${exportQs}`} className={buttonStyles("secondary", "sm")}>
+            <Download className="h-3.5 w-3.5" strokeWidth={2.25} />
+            Payments CSV
+          </a>
+        </div>
       </div>
 
       <div className="mt-5 flex flex-col gap-2">
