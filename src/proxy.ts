@@ -31,7 +31,9 @@ export async function proxy(request: NextRequest) {
   // request a scheduler will ever make) was redirected to /login first,
   // so poll-inbox has never actually run outside a signed-in browser
   // manually hitting the URL. Caught while wiring up the actual scheduler.
-  if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/")) {
+  // /api/health is Railway's deploy check: it has to answer without a
+  // session, and it returns nothing but ok / not ok.
+  if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/") || pathname === "/api/health") {
     return NextResponse.next();
   }
   // Forgot-password pages are for people who can't sign in.
