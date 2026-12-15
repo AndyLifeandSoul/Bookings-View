@@ -1,14 +1,3 @@
-// MIRRORED FILE, NOT CANONICAL. The `lifeandsoul-bookings` repo owns this
-// schema and its migration history (its pre-deploy command runs
-// `prisma migrate deploy` against the shared production database on every
-// deploy). This copy exists only so `prisma generate` here can produce a
-// Prisma Client for this app's own queries. NEVER run `prisma migrate dev`
-// or `prisma migrate deploy` from this repo, it has no migrations
-// directory of its own on purpose, so doing so would fail loudly rather
-// than silently create a second, conflicting migration history against the
-// same database. When the schema changes, change it in
-// `lifeandsoul-bookings` first, then copy the result here.
-
 // Life & Soul bookings platform, core schema
 //
 // Key modelling decisions (see README for the full reasoning):
@@ -36,6 +25,71 @@ datasource db {
 }
 
 // ---------------------------------------------------------------------------
+// Companies
+// ---------------------------------------------------------------------------
+
+/// One business using BookMeIn (Life & Soul is the first). Every other row
+/// belongs to exactly one company, and companies never see each other's
+/// data. Added in the expand step of the multi-company work: for now every
+/// existing and new row defaults to Life & Soul ("co_lifeandsoul"), so
+/// nothing changes until the code starts setting it.
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  paymentAccounts          PaymentAccount[]
+  venues                   Venue[]
+  openingHourss            OpeningHours[]
+  openingHoursOverrides    OpeningHoursOverride[]
+  diaryNotes               DiaryNote[]
+  bookingTypes             BookingType[]
+  areas                    Area[]
+  areaClosures             AreaClosure[]
+  bookingTypeAreas         BookingTypeArea[]
+  bookingTypeDateOverrides BookingTypeDateOverride[]
+  tables                   Table[]
+  tableLinks               TableLink[]
+  tableCombinations        TableCombination[]
+  tableCombinationEntries  TableCombinationEntry[]
+  bookings                 Booking[]
+  bookingTables            BookingTable[]
+  enquiries                Enquiry[]
+  menus                    Menu[]
+  menuCategories           MenuCategory[]
+  menuAvailableCategories  MenuAvailableCategory[]
+  menuItems                MenuItem[]
+  menuItemPlacements       MenuItemPlacement[]
+  preOrderInvites          PreOrderInvite[]
+  preOrders                PreOrder[]
+  preOrderItems            PreOrderItem[]
+  modifierGroups           ModifierGroup[]
+  modifierOptions          ModifierOption[]
+  menuItemModifierGroups   MenuItemModifierGroup[]
+  preOrderItemModifiers    PreOrderItemModifier[]
+  payments                 Payment[]
+  staffUsers               StaffUser[]
+  messages                 Message[]
+  customers                Customer[]
+  bookingAmendments        BookingAmendment[]
+  bookingTypeDayWindows    BookingTypeDayWindow[]
+  addOns                   AddOn[]
+  addOnBookingTypes        AddOnBookingType[]
+  bookingAddOns            BookingAddOn[]
+  bookingEvents            BookingEvent[]
+  waitlistEntries          WaitlistEntry[]
+  emailCopies              EmailCopy[]
+  promoCodes               PromoCode[]
+  bookingPaymentStages     BookingPaymentStage[]
+  guestListEntries         GuestListEntry[]
+  staffUserVenues          StaffUserVenue[]
+  staffPasswordResets      StaffPasswordReset[]
+}
+
+// ---------------------------------------------------------------------------
 // Payment accounts (Dojo merchant accounts)
 // ---------------------------------------------------------------------------
 
@@ -48,6 +102,10 @@ enum PaymentProviderKind {
 /// see lib/payments/get-provider.ts. Nothing secret is ever stored in the DB.
 model PaymentAccount {
   id        String              @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String              @default("co_lifeandsoul")
+  company   Company             @relation(fields: [companyId], references: [id])
   name      String // e.g. "DV8", "Life & Soul Group"
   code      String              @unique // e.g. "DV8", "LIFE_AND_SOUL", matches env var suffix
   provider  PaymentProviderKind @default(DOJO)
@@ -56,6 +114,8 @@ model PaymentAccount {
 
   venues   Venue[]
   payments Payment[]
+
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -63,14 +123,18 @@ model PaymentAccount {
 // ---------------------------------------------------------------------------
 
 model Venue {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique // used in widget embeds and API routes, e.g. "dv8"
-  timezone  String   @default("Europe/London")
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id               String           @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId        String           @default("co_lifeandsoul")
+  company          Company          @relation(fields: [companyId], references: [id])
+  name             String
+  slug             String           @unique // used in widget embeds and API routes, e.g. "dv8"
+  timezone         String           @default("Europe/London")
+  active           Boolean          @default(true)
+  createdAt        DateTime         @default(now())
   staffExtraAccess StaffUserVenue[]
-  updatedAt DateTime @updatedAt
+  updatedAt        DateTime         @updatedAt
 
   // Real-world contact details, also what satisfies Dojo's "contact
   // details" website checklist item per venue, and what booking
@@ -101,7 +165,6 @@ model Venue {
   /// over logoUrl, which stays as a legacy fallback for a hosted URL.
   logoImage     Bytes?
   logoImageType String?
-
 
   /// Brand accent colour as a "#rrggbb" hex string, used for headings and
   /// the button in this venue's branded emails. Null falls back to a
@@ -172,44 +235,46 @@ model Venue {
 
   /// Launch and guest-facing settings added for the Book Me In rebuild.
   /// tagline: one line under the venue name on the booking page.
-  tagline String?
+  tagline              String?
   /// Optional wide photo for the top of the booking page, stored like logoImage.
-  headerImage     Bytes?
-  headerImageType String?
+  headerImage          Bytes?
+  headerImageType      String?
   /// How the header photo sits in its banner: focus point as a percentage
   /// across and down (50/50 is the centre), zoom in percent (100 = cover),
   /// and how much it is darkened under the venue name (0 to 80).
-  headerPosX Int @default(50)
-  headerPosY Int @default(50)
-  headerZoom Int @default(100)
-  headerDim  Int @default(30)
+  headerPosX           Int              @default(50)
+  headerPosY           Int              @default(50)
+  headerZoom           Int              @default(100)
+  headerDim            Int              @default(30)
   /// Link to the venue's Google review form, used in the follow-up email.
-  googleReviewUrl String?
+  googleReviewUrl      String?
   /// Analytics on the booking page: GA4 measurement id (G-XXXX) and Meta pixel id.
-  ga4MeasurementId String?
-  metaPixelId      String?
+  ga4MeasurementId     String?
+  metaPixelId          String?
   /// Where staff notifications go (new booking, cancellation, enquiry). Falls
   /// back to Venue.email when null.
-  notificationEmail String?
-  notifyOnNewBooking   Boolean @default(true)
-  notifyOnCancellation Boolean @default(true)
-  notifyOnEnquiry      Boolean @default(true)
+  notificationEmail    String?
+  notifyOnNewBooking   Boolean          @default(true)
+  notifyOnCancellation Boolean          @default(true)
+  notifyOnEnquiry      Boolean          @default(true)
   /// Morning email listing the day's bookings.
-  dailyDigest          Boolean @default(false)
+  dailyDigest          Boolean          @default(false)
   /// Guests can cancel or reduce online and get an automatic refund when
   /// they do it at least this many hours before arrival. Matches the refund
   /// policy text, which reads this value.
-  refundCutoffHours Int @default(48)
+  refundCutoffHours    Int              @default(48)
   /// Venue-wide cap on guests (covers) starting in any 30 minute window,
   /// alongside maxArrivalsPer30Min which caps bookings. Null = no cap.
-  maxCoversPer30Min Int?
+  maxCoversPer30Min    Int?
   /// Setup checklist: online booking only opens once this is set.
-  onlineBookingLive Boolean @default(true)
-  addOns       AddOn[]
-  waitlist     WaitlistEntry[]
-  emailCopies  EmailCopy[]
-  promoCodes   PromoCode[]
-  guestListEntries GuestListEntry[]
+  onlineBookingLive    Boolean          @default(true)
+  addOns               AddOn[]
+  waitlist             WaitlistEntry[]
+  emailCopies          EmailCopy[]
+  promoCodes           PromoCode[]
+  guestListEntries     GuestListEntry[]
+
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -230,9 +295,13 @@ enum OpeningHoursMode {
 }
 
 model OpeningHours {
-  id      String @id @default(cuid())
-  venueId String
-  venue   Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
+  venueId   String
+  venue     Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
   /// 0 = Sunday ... 6 = Saturday (matches JS Date#getDay())
   dayOfWeek Int
@@ -248,6 +317,7 @@ model OpeningHours {
   mode OpeningHoursMode @default(OPEN)
 
   @@unique([venueId, dayOfWeek])
+  @@index([companyId])
 }
 
 /// One-off overrides for a specific date: extra Christmas/NYE hours, a
@@ -282,12 +352,16 @@ model OpeningHours {
 ///
 /// See resolveOpeningWindows in opening-window.ts for the implementation.
 model OpeningHoursOverride {
-  id       String   @id @default(cuid())
-  venueId  String
-  venue    Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  dateFrom DateTime @db.Date
-  dateTo   DateTime @db.Date
-  canBook  Boolean
+  id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  dateFrom  DateTime @db.Date
+  dateTo    DateTime @db.Date
+  canBook   Boolean
 
   /// Only meaningful when canBook is true (a row that makes the range
   /// bookable at all) - OPEN (default) for an ordinary special/altered-
@@ -310,6 +384,7 @@ model OpeningHoursOverride {
   createdAt DateTime @default(now())
 
   @@index([venueId, dateFrom, dateTo])
+  @@index([companyId])
 }
 
 /// A note pinned to the top of one day's diary for whoever is on shift,
@@ -317,6 +392,10 @@ model OpeningHoursOverride {
 /// from the diary, and they print on the run sheet. Not guest data.
 model DiaryNote {
   id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
   venueId   String
   venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
   date      DateTime @db.Date
@@ -328,6 +407,7 @@ model DiaryNote {
   updatedAt DateTime @updatedAt
 
   @@index([venueId, date])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -366,6 +446,10 @@ enum TableFillMode {
 /// offered.
 model BookingType {
   id          String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String  @default("co_lifeandsoul")
+  company     Company @relation(fields: [companyId], references: [id])
   venueId     String
   venue       Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   name        String
@@ -440,9 +524,14 @@ model BookingType {
   /// requiresPreOrder is false.
   preOrderPaymentRequired Boolean @default(false)
 
-  /// Mirror of lifeandsoul-bookings: min / max pre-order items per guest for
-  /// this booking type (bounds scale by party size). Null means no bound on
-  /// that side. Set/edited here in the admin; enforced in the customer app.
+  /// When requiresPreOrder is true, the minimum / maximum number of
+  /// pre-order items each guest must / may choose. The effective bounds for
+  /// a booking are these multiplied by its party size, enforced on the total
+  /// item quantity across all lines (see validateAndPricePreOrder). Null
+  /// means no bound from the booking type on that side; the menu's own
+  /// maxItemsPerPerson still applies as a fallback cap when the max here is
+  /// null. Bottomless brunch sets both to 1: exactly one item per guest,
+  /// mandatory.
   preOrderMinItemsPerPerson Int?
   preOrderMaxItemsPerPerson Int?
 
@@ -471,12 +560,15 @@ model BookingType {
   /// is confirmed at staff discretion regardless of notice).
   autoConfirmMinLeadMinutes Int?
 
-  /// Hard booking cut-off (mirrors lifeandsoul-bookings). Bookings for this
-  /// type close this many days before each slot's start, to the minute; a
-  /// value of 2 closes a 3pm Saturday slot at 3pm the preceding Thursday.
-  /// Unlike autoConfirmMinLeadMinutes (which only makes an enquiry), this
-  /// fully closes the slot. Null means no cut-off. Widget-facing; staff can
-  /// still enter a booking here regardless.
+  /// Hard booking cut-off. This booking type stops accepting bookings once
+  /// a slot is within this many days of its own start time, to the minute
+  /// (with a value of 2, a 3pm Saturday slot closes at 3pm the preceding
+  /// Thursday). Unlike autoConfirmMinLeadMinutes, which only turns a late
+  /// booking into an ENQUIRY, this fully closes the slot: no booking of any
+  /// kind is offered or accepted past the cut-off, because the venue has
+  /// already ordered stock for it (Andy: bottomless brunch closes two days
+  /// out). Null (the default) means no cut-off. Widget-facing like the rules
+  /// above; staff can still enter a booking in the diary regardless.
   bookingCutoffDays Int?
 
   /// Legacy direct table restriction, never actually wired up in the admin
@@ -548,7 +640,6 @@ model BookingType {
   /// The type's own date exceptions still win.
   openOnSpecialDates Boolean @default(true)
 
-
   /// Minutes of turnaround/reset time this booking type needs on its
   /// table(s) after it ends before the next booking can start there, e.g.
   /// a bottomless brunch needing 15-20 minutes to clear and reset a table.
@@ -561,38 +652,38 @@ model BookingType {
   bufferMinutes Int @default(0)
 
   /// Online bookings must be made at least this many minutes before arrival.
-  minLeadMinutes Int?
+  minLeadMinutes          Int?
   /// Online bookings open this many days ahead at most. Null = no limit.
-  maxDaysAhead Int?
+  maxDaysAhead            Int?
   /// Cap on guests starting in any coversIntervalMinutes window for this type.
-  maxCoversPerInterval Int?
-  coversIntervalMinutes Int @default(30)
+  maxCoversPerInterval    Int?
+  coversIntervalMinutes   Int                @default(30)
   /// Minimum spend in pence, per booking or per guest (minSpendPerGuest).
   /// Shown to the guest; taken up front when minSpendPrepaid is true.
-  minSpendPence    Int?
-  minSpendPerGuest Boolean @default(false)
-  minSpendPrepaid  Boolean @default(false)
+  minSpendPence           Int?
+  minSpendPerGuest        Boolean            @default(false)
+  minSpendPrepaid         Boolean            @default(false)
   /// Guest must confirm everyone in the party is 18 or over.
-  requiresAgeConfirmation Boolean @default(false)
+  requiresAgeConfirmation Boolean            @default(false)
   /// TABLES = seated on tables (default). TICKETED = sold by headcount per
   /// start time up to ticketCapacity, no table allocation (masterclasses,
   /// quiz nights).
-  capacityMode   CapacityMode @default(TABLES)
-  ticketCapacity Int?
+  capacityMode            CapacityMode       @default(TABLES)
+  ticketCapacity          Int?
   /// Offer a waitlist when a date has no times left.
-  waitlistEnabled Boolean @default(false)
+  waitlistEnabled         Boolean            @default(false)
   /// Pre-orders (including each guest's own picks) close this many days
   /// before arrival, with reminder emails before then. Christmas parties.
-  preOrderDeadlineDays Int?
+  preOrderDeadlineDays    Int?
   /// Treat as a group / party booking: per-guest pre-order links are offered
   /// to the organiser straight after booking.
-  isGroupParty Boolean @default(false)
+  isGroupParty            Boolean            @default(false)
   /// Card guarantee: when set, guests save a card (Dojo setup intent) and
   /// this fee, per guest or per booking, can be charged once if they don't
   /// show or cancel late. Nothing is taken at booking.
-  noShowFeePence    Int?
-  noShowFeePerGuest Boolean @default(true)
-  addOns AddOnBookingType[]
+  noShowFeePence          Int?
+  noShowFeePerGuest       Boolean            @default(true)
+  addOns                  AddOnBookingType[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -608,6 +699,7 @@ model BookingType {
   preOrderMenu   Menu?   @relation(fields: [preOrderMenuId], references: [id])
 
   @@unique([venueId, slug])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -624,13 +716,17 @@ enum CapacityMode {
 }
 
 model Area {
-  id       String @id @default(cuid())
-  venueId  String
-  venue    Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  name     String
+  id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
+  venueId   String
+  venue     Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
   /// Lower number = filled first. Admin-orderable list, not necessarily
   /// contiguous or unique, ties break on Table.sortOrder.
-  priority Int    @default(0)
+  priority  Int     @default(0)
 
   tables Table[]
 
@@ -647,6 +743,7 @@ model Area {
   updatedAt DateTime @updatedAt
 
   @@unique([venueId, name])
+  @@index([companyId])
 }
 
 /// Closes every table in an Area for a date range, e.g. "Terrace" reserved
@@ -663,16 +760,21 @@ model Area {
 /// as another area (or an unrestricted booking type's full table pool) has
 /// room, exactly as if the closed area's tables didn't exist for that date.
 model AreaClosure {
-  id       String   @id @default(cuid())
-  areaId   String
-  area     Area     @relation(fields: [areaId], references: [id], onDelete: Cascade)
-  dateFrom DateTime @db.Date
-  dateTo   DateTime @db.Date
-  note     String?
+  id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
+  areaId    String
+  area      Area     @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  dateFrom  DateTime @db.Date
+  dateTo    DateTime @db.Date
+  note      String?
 
   createdAt DateTime @default(now())
 
   @@index([areaId, dateFrom, dateTo])
+  @@index([companyId])
 }
 
 /// Join row giving one (BookingType, Area) pair a fill priority specific to
@@ -681,6 +783,10 @@ model AreaClosure {
 /// of these; otherwise the venue-wide Area.priority applies as before).
 model BookingTypeArea {
   id            String      @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String      @default("co_lifeandsoul")
+  company       Company     @relation(fields: [companyId], references: [id])
   bookingTypeId String
   bookingType   BookingType @relation(fields: [bookingTypeId], references: [id], onDelete: Cascade)
   areaId        String
@@ -691,12 +797,17 @@ model BookingTypeArea {
   priority Int @default(0)
 
   @@unique([bookingTypeId, areaId])
+  @@index([companyId])
 }
 
 /// One date-specific open/close override for a booking type, see
 /// BookingType.dateOverrides' doc comment for the full semantics.
 model BookingTypeDateOverride {
   id            String      @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String      @default("co_lifeandsoul")
+  company       Company     @relation(fields: [companyId], references: [id])
   bookingTypeId String
   bookingType   BookingType @relation(fields: [bookingTypeId], references: [id], onDelete: Cascade)
   /// A single day is dateFrom == dateTo (added 2026-09-04, replacing the
@@ -716,10 +827,15 @@ model BookingTypeDateOverride {
   allow Boolean
 
   @@index([bookingTypeId, dateFrom, dateTo])
+  @@index([companyId])
 }
 
 model Table {
   id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
   venueId   String
   venue     Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   label     String // e.g. "T12", "Booth 3"
@@ -769,6 +885,7 @@ model Table {
   planRotate Int     @default(0)
 
   @@unique([venueId, label])
+  @@index([companyId])
 }
 
 /// One physical adjacency between two tables at the same venue, admin-set,
@@ -778,13 +895,18 @@ model Table {
 /// preferring to leave a gap between two *different* parties' tables when
 /// picking among several tables that would each fit alone.
 model TableLink {
-  id       String @id @default(cuid())
-  tableAId String
-  tableA   Table  @relation("TableLinkA", fields: [tableAId], references: [id], onDelete: Cascade)
-  tableBId String
-  tableB   Table  @relation("TableLinkB", fields: [tableBId], references: [id], onDelete: Cascade)
+  id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
+  tableAId  String
+  tableA    Table   @relation("TableLinkA", fields: [tableAId], references: [id], onDelete: Cascade)
+  tableBId  String
+  tableB    Table   @relation("TableLinkB", fields: [tableBId], references: [id], onDelete: Cascade)
 
   @@unique([tableAId, tableBId])
+  @@index([companyId])
 }
 
 /// An admin-defined set of tables that can be booked together as one, e.g.
@@ -795,12 +917,17 @@ model TableLink {
 /// Total capacity is the sum of the member tables' maxCovers.
 model TableCombination {
   id        String                  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String                  @default("co_lifeandsoul")
+  company   Company                 @relation(fields: [companyId], references: [id])
   venueId   String
   venue     Venue                   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   entries   TableCombinationEntry[]
   createdAt DateTime                @default(now())
 
   @@index([venueId])
+  @@index([companyId])
 }
 
 /// Join row: one table's membership in one TableCombination.
@@ -809,9 +936,14 @@ model TableCombinationEntry {
   combination   TableCombination @relation(fields: [combinationId], references: [id], onDelete: Cascade)
   tableId       String
   table         Table            @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String           @default("co_lifeandsoul")
+  company       Company          @relation(fields: [companyId], references: [id])
 
   @@id([combinationId, tableId])
   @@index([tableId])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -835,6 +967,10 @@ enum BookingSource {
 
 model Booking {
   id            String      @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String      @default("co_lifeandsoul")
+  company       Company     @relation(fields: [companyId], references: [id])
   venueId       String
   venue         Venue       @relation(fields: [venueId], references: [id])
   bookingTypeId String
@@ -917,10 +1053,11 @@ model Booking {
   checkedOutAt DateTime?
 
   /// Timestamps for the automated customer emails, so each is sent at most
-  /// once per booking (the booking-emails cron in lifeandsoul-bookings sets
-  /// these when it sends and skips any booking that already has the matching
-  /// one). Null = not yet sent. Mirrored here only for schema parity; this
-  /// app doesn't send these emails, the cron lives in lifeandsoul-bookings.
+  /// once per booking (the booking-emails cron sets these when it sends and
+  /// skips any booking that already has the matching one). Null = not yet
+  /// sent. See src/app/api/cron/booking-emails/route.ts for the timing
+  /// rules (reminder 24h before, follow-up the morning after, payment
+  /// reminder 24h after an unpaid booking).
   reminderSentAt        DateTime?
   followUpSentAt        DateTime?
   paymentReminderSentAt DateTime?
@@ -934,49 +1071,50 @@ model Booking {
 
   /// Occasion picked by the guest: BIRTHDAY, ANNIVERSARY, DATE, CELEBRATION,
   /// BUSINESS, OTHER. Null = none given.
-  occasion     String?
+  occasion               String?
   /// Allergies and dietary needs, shown to staff and on the run sheet.
-  dietaryNotes String?
+  dietaryNotes           String?
   /// Internal note only staff see (notes is the guest's own message).
-  staffNotes   String?
+  staffNotes             String?
   /// Set when the guest confirmed everyone is 18+.
-  ageConfirmedAt DateTime?
+  ageConfirmedAt         DateTime?
   /// Where the booking came from: "website", "google", "instagram",
   /// "facebook", or any ?source= value on the booking link.
-  channel String?
+  channel                String?
   /// Minimum spend agreed for this booking, in pence.
-  minSpendPence Int?
-  cancelledAt        DateTime?
-  cancelledBy        String?
-  cancellationReason String?
+  minSpendPence          Int?
+  cancelledAt            DateTime?
+  cancelledBy            String?
+  cancellationReason     String?
   /// Pre-order deadline reminder emails.
   preOrderReminderSentAt DateTime?
-  promoCodeId String?
-  promoCode   PromoCode? @relation(fields: [promoCodeId], references: [id])
-  discountPence Int @default(0)
+  promoCodeId            String?
+  promoCode              PromoCode?            @relation(fields: [promoCodeId], references: [id])
+  discountPence          Int                   @default(0)
   /// Card guarantee (see BookingType.noShowFeePence).
-  cardHoldSetupIntentId String?   @unique
-  cardHoldStatus        String?
-  cardHoldAmountPence   Int?
-  noShowFeeChargedAt    DateTime?
-  addOns  BookingAddOn[]
-  events  BookingEvent[]
+  cardHoldSetupIntentId  String?               @unique
+  cardHoldStatus         String?
+  cardHoldAmountPence    Int?
+  noShowFeeChargedAt     DateTime?
+  addOns                 BookingAddOn[]
+  events                 BookingEvent[]
   /// Enquiry pipeline (used while status is ENQUIRY): stage NEW, CONTACTED,
   /// PROPOSAL_SENT, WON or LOST; owner; date to chase; rough budget.
-  enquiryStage   String?
-  assignedToId   String?
-  assignedTo     StaffUser? @relation("BookingAssignee", fields: [assignedToId], references: [id])
-  followUpDate   DateTime?  @db.Date
-  budgetPence    Int?
-  lostReason     String?
-  proposalSentAt DateTime?
-  proposalNote   String?
-  paymentStages  BookingPaymentStage[]
+  enquiryStage           String?
+  assignedToId           String?
+  assignedTo             StaffUser?            @relation("BookingAssignee", fields: [assignedToId], references: [id])
+  followUpDate           DateTime?             @db.Date
+  budgetPence            Int?
+  lostReason             String?
+  proposalSentAt         DateTime?
+  proposalNote           String?
+  paymentStages          BookingPaymentStage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([venueId, date])
+  @@index([companyId])
 }
 
 /// Join table so a booking can span multiple combined tables.
@@ -985,8 +1123,13 @@ model BookingTable {
   booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   tableId   String
   table     Table   @relation(fields: [tableId], references: [id])
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
 
   @@id([bookingId, tableId])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1002,6 +1145,10 @@ enum EnquiryStatus {
 
 model Enquiry {
   id        String        @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String        @default("co_lifeandsoul")
+  company   Company       @relation(fields: [companyId], references: [id])
   venueId   String
   venue     Venue         @relation(fields: [venueId], references: [id])
   name      String
@@ -1013,6 +1160,8 @@ model Enquiry {
   status    EnquiryStatus @default(NEW)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1021,6 +1170,10 @@ model Enquiry {
 
 model Menu {
   id                String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId         String  @default("co_lifeandsoul")
+  company           Company @relation(fields: [companyId], references: [id])
   venueId           String
   venue             Venue   @relation(fields: [venueId], references: [id])
   name              String
@@ -1043,6 +1196,8 @@ model Menu {
   /// standalone and reusable: many booking types can point at the same one
   /// (Andy: build one menu, attach it to many), see BookingType.preOrderMenuId.
   bookingTypes BookingType[]
+
+  @@index([companyId])
 }
 
 /// Per-venue grouping for MenuItem ("Starters", "Mains", "Desserts"), e.g.
@@ -1053,16 +1208,21 @@ model Menu {
 /// venue's own display order, lower first, matching Area.priority's
 /// convention elsewhere in this schema.
 model MenuCategory {
-  id        String @id @default(cuid())
+  id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
   venueId   String
-  venue     Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue     Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   name      String
-  sortOrder Int    @default(0)
+  sortOrder Int     @default(0)
 
   items            MenuItem[]
   menuAvailability MenuAvailableCategory[]
 
   @@unique([venueId, name])
+  @@index([companyId])
 }
 
 /// Which of the venue's MenuCategory rows a given Menu makes available for
@@ -1083,8 +1243,13 @@ model MenuAvailableCategory {
   menu       Menu         @relation(fields: [menuId], references: [id], onDelete: Cascade)
   categoryId String
   category   MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId  String       @default("co_lifeandsoul")
+  company    Company      @relation(fields: [companyId], references: [id])
 
   @@id([menuId, categoryId])
+  @@index([companyId])
 }
 
 /// A venue's orderable item catalogue - DV8 Chips, a Chicken Burger, and
@@ -1099,6 +1264,10 @@ model MenuAvailableCategory {
 /// item itself, unaffected by which menus it's placed on.
 model MenuItem {
   id           String        @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId    String        @default("co_lifeandsoul")
+  company      Company       @relation(fields: [companyId], references: [id])
   venueId      String
   venue        Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
   /// Nullable: Rumba's flat pizza-choice menu has no need for categories at
@@ -1123,6 +1292,8 @@ model MenuItem {
   preOrderItems  PreOrderItem[]
   modifierGroups MenuItemModifierGroup[]
   menuPlacements MenuItemPlacement[]
+
+  @@index([companyId])
 }
 
 /// Which menus a given MenuItem is offered on - a plain join, same shape
@@ -1137,8 +1308,13 @@ model MenuItemPlacement {
   menu       Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
   menuItemId String
   menuItem   MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId  String   @default("co_lifeandsoul")
+  company    Company  @relation(fields: [companyId], references: [id])
 
   @@id([menuId, menuItemId])
+  @@index([companyId])
 }
 
 /// A staff-initiated request for a customer to submit a pre-order,
@@ -1169,6 +1345,10 @@ model MenuItemPlacement {
 /// removes it.
 model PreOrderInvite {
   id          String    @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String    @default("co_lifeandsoul")
+  company     Company   @relation(fields: [companyId], references: [id])
   bookingId   String    @unique
   booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   menuId      String
@@ -1177,10 +1357,16 @@ model PreOrderInvite {
   token       String    @unique
   createdAt   DateTime  @default(now())
   submittedAt DateTime?
+
+  @@index([companyId])
 }
 
 model PreOrder {
   id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
   bookingId String   @unique
   booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   menuId    String
@@ -1198,10 +1384,16 @@ model PreOrder {
   notes String?
 
   items PreOrderItem[]
+
+  @@index([companyId])
 }
 
 model PreOrderItem {
   id         String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId  String   @default("co_lifeandsoul")
+  company    Company  @relation(fields: [companyId], references: [id])
   preOrderId String
   preOrder   PreOrder @relation(fields: [preOrderId], references: [id], onDelete: Cascade)
   menuItemId String
@@ -1211,6 +1403,8 @@ model PreOrderItem {
   notes      String?
 
   modifiers PreOrderItemModifier[]
+
+  @@index([companyId])
 }
 
 /// A reusable set of choices for one step of a MenuItem's customisation
@@ -1226,6 +1420,10 @@ model PreOrderItem {
 /// this model.
 model ModifierGroup {
   id          String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String  @default("co_lifeandsoul")
+  company     Company @relation(fields: [companyId], references: [id])
   venueId     String
   venue       Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
   name        String
@@ -1239,6 +1437,7 @@ model ModifierGroup {
   itemGroups MenuItemModifierGroup[]
 
   @@unique([venueId, name])
+  @@index([companyId])
 }
 
 /// One choice within a ModifierGroup (e.g. "Cheddar" under "Cheese").
@@ -1249,6 +1448,10 @@ model ModifierGroup {
 /// MenuCategory.sortOrder.
 model ModifierOption {
   id              String        @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId       String        @default("co_lifeandsoul")
+  company         Company       @relation(fields: [companyId], references: [id])
   groupId         String
   group           ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   name            String
@@ -1264,6 +1467,7 @@ model ModifierOption {
   selections PreOrderItemModifier[]
 
   @@unique([groupId, name])
+  @@index([companyId])
 }
 
 /// Attaches a ModifierGroup to a MenuItem as one step of its customisation
@@ -1274,6 +1478,10 @@ model ModifierOption {
 /// basket on tap instead of launching the step flow.
 model MenuItemModifierGroup {
   id         String        @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId  String        @default("co_lifeandsoul")
+  company    Company       @relation(fields: [companyId], references: [id])
   menuItemId String
   menuItem   MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
   groupId    String
@@ -1282,6 +1490,7 @@ model MenuItemModifierGroup {
 
   @@unique([menuItemId, groupId])
   @@unique([menuItemId, sequence])
+  @@index([companyId])
 }
 
 /// Records which ModifierOption a customer picked for one step of one
@@ -1294,6 +1503,10 @@ model MenuItemModifierGroup {
 /// should depend on it still being set.
 model PreOrderItemModifier {
   id             String          @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId      String          @default("co_lifeandsoul")
+  company        Company         @relation(fields: [companyId], references: [id])
   preOrderItemId String
   preOrderItem   PreOrderItem    @relation(fields: [preOrderItemId], references: [id], onDelete: Cascade)
   optionId       String?
@@ -1303,6 +1516,8 @@ model PreOrderItemModifier {
   groupNameSnapshot       String
   optionNameSnapshot      String
   priceDeltaPenceSnapshot Int
+
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1347,6 +1562,10 @@ enum PaymentStatus {
 /// of.
 model Payment {
   id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
   bookingId String?
   booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
@@ -1392,18 +1611,20 @@ model Payment {
   /// the booking itself already explains those without needing a label.
   description String?
 
-  createdAt  DateTime  @default(now())
-  capturedAt DateTime?
-  refundedAt DateTime?
+  createdAt             DateTime  @default(now())
+  capturedAt            DateTime?
+  refundedAt            DateTime?
   /// Running total refunded, in pence (a partial refund keeps status CAPTURED).
-  refundedAmountInPence Int @default(0)
+  refundedAmountInPence Int       @default(0)
 
-  /// Set when this payment is a customer self-service "add guests" top-up
-  /// (mirror of lifeandsoul-bookings); the change is applied on capture.
+  /// Set when this payment is a customer self-service "add guests" top-up:
+  /// the change it pays for is held here and applied only when the payment
+  /// captures (see the Dojo webhook).
   amendment BookingAmendment?
 
   @@index([bookingId])
   @@index([venueId])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1427,7 +1648,11 @@ enum StaffRole {
 }
 
 model StaffUser {
-  id      String    @id @default(cuid())
+  id          String           @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String           @default("co_lifeandsoul")
+  company     Company          @relation(fields: [companyId], references: [id])
   /// Null for OWNER/MANAGER, those roles are venue-independent and see/
   /// manage every venue from one login, not scoped to any single one. A
   /// STAFF login is always tied to exactly one venue (its diary is the only
@@ -1435,13 +1660,13 @@ model StaffUser {
   /// that role even though the column itself is nullable, enforced in
   /// application code (bookings-view's staff-create action), not a DB
   /// constraint, since this table has no writers outside that one app.
-  venueId String?
-  venue   Venue?    @relation(fields: [venueId], references: [id])
+  venueId     String?
+  venue       Venue?           @relation(fields: [venueId], references: [id])
   /// See StaffUserVenue.
   extraVenues StaffUserVenue[]
-  name    String
-  email   String    @unique
-  role    StaffRole @default(STAFF)
+  name        String
+  email       String           @unique
+  role        StaffRole        @default(STAFF)
 
   /// bcrypt hash, never the plaintext password. Login is email+password,
   /// handled entirely in the bookings-view app, no OAuth/SSO in scope yet.
@@ -1473,8 +1698,10 @@ model StaffUser {
   sessionsValidAfter DateTime?
   passwordResets     StaffPasswordReset[]
 
-  sentMessages Message[]
+  sentMessages     Message[]
   assignedBookings Booking[] @relation("BookingAssignee")
+
+  @@index([companyId])
 }
 
 enum MessageDirection {
@@ -1490,6 +1717,10 @@ enum MessageDirection {
 /// from rather than a placeholder.
 model Message {
   id          String           @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String           @default("co_lifeandsoul")
+  company     Company          @relation(fields: [companyId], references: [id])
   bookingId   String
   booking     Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   direction   MessageDirection
@@ -1526,6 +1757,7 @@ model Message {
   createdAt DateTime @default(now())
 
   @@index([bookingId])
+  @@index([companyId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1564,7 +1796,11 @@ model Message {
 /// to be treated as permanent, so this mirrors what he already sees today
 /// rather than inventing a stricter rule.
 model Customer {
-  id String @id @default(cuid())
+  id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
 
   /// Lowercased. The dedup key when present - unique, since it's looked
   /// up directly (findUnique) by the reconciliation job.
@@ -1592,8 +1828,8 @@ model Customer {
   /// if this venue group wants that assumption confirmed.
   staffNotes String?
   /// Free tags staff add, e.g. VIP, Regular, Press. Shown in the diary.
-  tags      String[] @default([])
-  allergies String?
+  tags       String[] @default([])
+  allergies  String?
 
   /// Max booking.date across every Booking that reconciled into this row -
   /// the anchor for this row's own retention window (12 months if
@@ -1604,23 +1840,37 @@ model Customer {
   updatedAt DateTime @updatedAt
 
   @@index([phone])
+  @@index([companyId])
 }
 
-
-/// Mirror of lifeandsoul-bookings: a customer self-service change to a
-/// confirmed, paid booking (party-size increase + added guests' pre-order
-/// items), PENDING until its top-up payment captures, then APPLIED by the
-/// customer app's Dojo webhook. Present here so this app's Prisma client
-/// stays in sync with the shared database; this app never migrates.
+/// A customer self-service change to a confirmed, paid booking (currently
+/// only a party-size increase with the added guests' pre-order items),
+/// created from the manage-booking page. It is PENDING until its top-up
+/// payment captures, at which point the Dojo webhook bumps the booking's
+/// party size and appends the pre-order lines, then marks it APPLIED. This
+/// is what enforces "increases only, and only with additional payment":
+/// nothing about the booking changes until the money is in.
 model BookingAmendment {
   id        String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String  @default("co_lifeandsoul")
+  company   Company @relation(fields: [companyId], references: [id])
   bookingId String
   booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
+  /// The top-up payment that gates this amendment (one amendment per
+  /// payment). Applied only when this payment captures.
   paymentId String  @unique
   payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 
-  newPartySize       Int
+  /// What the booking's party size becomes once the payment captures.
+  newPartySize Int
+
+  /// Snapshot of the pre-order lines to append on capture, priced at
+  /// request time (PreparedPreOrderLine[] serialised as JSON) - the exact
+  /// basket the customer was charged for, applied verbatim rather than
+  /// re-priced later.
   addedPreOrderLines Json
 
   status    AmendmentStatus @default(PENDING)
@@ -1628,6 +1878,7 @@ model BookingAmendment {
   appliedAt DateTime?
 
   @@index([bookingId])
+  @@index([companyId])
 }
 
 enum AmendmentStatus {
@@ -1635,7 +1886,6 @@ enum AmendmentStatus {
   APPLIED
   CANCELLED
 }
-
 
 /// A per-weekday booking window for a booking type (see BookingType.dayWindows).
 /// DesignMyNight-style venues run the same booking type with a different
@@ -1647,6 +1897,10 @@ enum AmendmentStatus {
 /// is still BookingType.availableDaysOfWeek (kept in sync with these rows).
 model BookingTypeDayWindow {
   id            String      @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String      @default("co_lifeandsoul")
+  company       Company     @relation(fields: [companyId], references: [id])
   bookingTypeId String
   bookingType   BookingType @relation(fields: [bookingTypeId], references: [id], onDelete: Cascade)
 
@@ -1666,30 +1920,37 @@ model BookingTypeDayWindow {
   maxPartySize       Int?
 
   @@unique([bookingTypeId, dayOfWeek])
+  @@index([companyId])
 }
 
 /// Something a guest can add to a booking: prosecco on arrival, a birthday
 /// cake, a bottle package. Priced per booking or per guest.
 model AddOn {
-  id          String  @id @default(cuid())
-  venueId     String
-  venue       Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  pricePence  Int
-  perGuest    Boolean @default(false)
-  active      Boolean @default(true)
-  sortOrder   Int     @default(0)
-  createdAt   DateTime @default(now())
+  id                  String             @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId           String             @default("co_lifeandsoul")
+  company             Company            @relation(fields: [companyId], references: [id])
+  venueId             String
+  venue               Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name                String
+  description         String?
+  pricePence          Int
+  perGuest            Boolean            @default(false)
+  active              Boolean            @default(true)
+  sortOrder           Int                @default(0)
+  createdAt           DateTime           @default(now())
   /// When this extra is offered, by the booking's day and start time. Empty
   /// days = every day. Both times blank = any time; otherwise the booking
   /// must start between them ("HH:mm", inclusive, may run past midnight),
   /// e.g. Beer Pong with Drinks Tables, Fridays 17:00 to 20:00.
-  availableDaysOfWeek Int[]  @default([])
+  availableDaysOfWeek Int[]              @default([])
   availableFrom       String?
   availableUntil      String?
-  bookingTypes AddOnBookingType[]
-  bookingAddOns BookingAddOn[]
+  bookingTypes        AddOnBookingType[]
+  bookingAddOns       BookingAddOn[]
+
+  @@index([companyId])
 }
 
 model AddOnBookingType {
@@ -1697,11 +1958,21 @@ model AddOnBookingType {
   addOn         AddOn       @relation(fields: [addOnId], references: [id], onDelete: Cascade)
   bookingTypeId String
   bookingType   BookingType @relation(fields: [bookingTypeId], references: [id], onDelete: Cascade)
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String      @default("co_lifeandsoul")
+  company       Company     @relation(fields: [companyId], references: [id])
+
   @@id([addOnId, bookingTypeId])
+  @@index([companyId])
 }
 
 model BookingAddOn {
   id             String  @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId      String  @default("co_lifeandsoul")
+  company        Company @relation(fields: [companyId], references: [id])
   bookingId      String
   booking        Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   addOnId        String?
@@ -1709,12 +1980,18 @@ model BookingAddOn {
   nameSnapshot   String
   unitPricePence Int
   quantity       Int     @default(1)
+
   @@index([bookingId])
+  @@index([companyId])
 }
 
 /// Change history for a booking: who did what and when.
 model BookingEvent {
   id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
   bookingId String
   booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   at        DateTime @default(now())
@@ -1724,7 +2001,9 @@ model BookingEvent {
   kind      String
   /// Human-readable line shown in the history list.
   detail    String
+
   @@index([bookingId, at])
+  @@index([companyId])
 }
 
 enum WaitlistStatus {
@@ -1737,6 +2016,10 @@ enum WaitlistStatus {
 
 model WaitlistEntry {
   id            String         @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId     String         @default("co_lifeandsoul")
+  company       Company        @relation(fields: [companyId], references: [id])
   venueId       String
   venue         Venue          @relation(fields: [venueId], references: [id], onDelete: Cascade)
   bookingTypeId String
@@ -1751,44 +2034,62 @@ model WaitlistEntry {
   token         String         @unique
   offeredAt     DateTime?
   createdAt     DateTime       @default(now())
+
   @@index([venueId, date])
+  @@index([companyId])
 }
 
 /// Per-venue wording for guest emails. Null fields fall back to the default.
 model EmailCopy {
-  id        String  @id @default(cuid())
+  id        String   @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId String   @default("co_lifeandsoul")
+  company   Company  @relation(fields: [companyId], references: [id])
   venueId   String
-  venue     Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
   /// confirmation | reminder | follow_up | cancellation | payment_reminder
   kind      String
   subject   String?
   intro     String?
   footer    String?
   updatedAt DateTime @updatedAt
+
   @@unique([venueId, kind])
+  @@index([companyId])
 }
 
 model PromoCode {
-  id           String    @id @default(cuid())
-  venueId      String
-  venue        Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
-  code         String
-  description  String?
-  percentOff   Int?
+  id             String    @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId      String    @default("co_lifeandsoul")
+  company        Company   @relation(fields: [companyId], references: [id])
+  venueId        String
+  venue          Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  code           String
+  description    String?
+  percentOff     Int?
   amountOffPence Int?
-  validFrom    DateTime? @db.Date
-  validTo      DateTime? @db.Date
-  maxUses      Int?
-  uses         Int       @default(0)
-  active       Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  bookings     Booking[]
+  validFrom      DateTime? @db.Date
+  validTo        DateTime? @db.Date
+  maxUses        Int?
+  uses           Int       @default(0)
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  bookings       Booking[]
+
   @@unique([venueId, code])
+  @@index([companyId])
 }
 
 /// A staged payment on a private hire proposal: deposit, then balance.
 model BookingPaymentStage {
   id          String    @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String    @default("co_lifeandsoul")
+  company     Company   @relation(fields: [companyId], references: [id])
   bookingId   String
   booking     Booking   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   label       String
@@ -1797,6 +2098,8 @@ model BookingPaymentStage {
   paymentId   String?   @unique
   paidAt      DateTime?
   sortOrder   Int       @default(0)
+
+  @@index([companyId])
 }
 
 enum GuestListStatus {
@@ -1809,6 +2112,10 @@ enum GuestListStatus {
 /// Names on a door list for a night: free or paid entry, arrival cut-off.
 model GuestListEntry {
   id           String          @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId    String          @default("co_lifeandsoul")
+  company      Company         @relation(fields: [companyId], references: [id])
   venueId      String
   venue        Venue           @relation(fields: [venueId], references: [id], onDelete: Cascade)
   date         DateTime        @db.Date
@@ -1822,7 +2129,9 @@ model GuestListEntry {
   arrivedCount Int             @default(0)
   addedBy      String?
   createdAt    DateTime        @default(now())
+
   @@index([venueId, date])
+  @@index([companyId])
 }
 
 /// Extra venues a STAFF login can also use, on top of its own (StaffUser.venueId).
@@ -1834,14 +2143,23 @@ model StaffUserVenue {
   staffUser   StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
   venueId     String
   venue       Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String    @default("co_lifeandsoul")
+  company     Company   @relation(fields: [companyId], references: [id])
 
   @@id([staffUserId, venueId])
+  @@index([companyId])
 }
 
 /// A forgot-password link for a staff login. Only a SHA-256 hash of the
 /// token is stored; the link itself is in the email. One use, 1 hour.
 model StaffPasswordReset {
   id          String    @id @default(cuid())
+  /// The company this belongs to (see Company). Every row carries it so
+  /// the database itself can keep companies apart.
+  companyId   String    @default("co_lifeandsoul")
+  company     Company   @relation(fields: [companyId], references: [id])
   staffUserId String
   staffUser   StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
   tokenHash   String    @unique
@@ -1850,6 +2168,7 @@ model StaffPasswordReset {
   createdAt   DateTime  @default(now())
 
   @@index([staffUserId])
+  @@index([companyId])
 }
 
 /// Rate limit counters, shared by every instance of both apps and kept
