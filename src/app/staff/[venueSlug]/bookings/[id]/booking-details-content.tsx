@@ -37,6 +37,7 @@ import { OCCASIONS } from "@/lib/bookings/occasions";
 import { buildPreOrderLink } from "@/lib/pre-order/links";
 import { customerIdentity, getCustomerProfile, guestHistory } from "@/lib/admin/customer-record";
 import { GuestPanel } from "@/components/guest-panel";
+import { GuestTagBadges } from "@/components/guest-tag-badges";
 import { groupPreOrderItems, preOrderLineUnitPricePence } from "@/lib/pre-order/group-items";
 import { TableSelectionFields } from "./table-selection-fields";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
@@ -235,7 +236,11 @@ export async function BookingDetailsBody({
 
         <div className="mt-3 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{booking.customerName}</h1>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{booking.customerName}</h1>
+              {/* The guest's tags, kept on their record across every booking. */}
+              {guestProfile && <GuestTagBadges tags={guestProfile.tags} />}
+            </div>
             <p className="text-sm text-zinc-500">
               {booking.bookingRef ?? booking.id} · {booking.bookingType.name} · {formatDate(booking.date)}, {clock(booking.startTime)} to {clock(booking.endTime)} ·{" "}
               {booking.partySize} guests

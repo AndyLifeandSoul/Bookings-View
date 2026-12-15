@@ -9,6 +9,7 @@ import { DatePicker } from "@/components/date-picker";
 import { TimeSlotSelect } from "@/components/time-slot-select";
 import { shortDateLabel } from "@/components/ui/calendar";
 import { OCCASIONS } from "@/lib/bookings/occasions";
+import { GuestTagBadges } from "@/components/guest-tag-badges";
 
 export interface TableOption {
   id: string;
@@ -385,13 +386,9 @@ export function NewBookingForm({
                   onClick={() => pickGuest(g)}
                   className={`flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left ${i === activeMatch ? "bg-[var(--accent-soft)]/70" : "hover:bg-[var(--accent-soft)]/60"}`}
                 >
-                  <span className="text-sm font-medium text-zinc-900">
+                  <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-900">
                     {g.name}
-                    {g.tags.map((t) => (
-                      <span key={t} className="ml-1.5 rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-soft-text)]">
-                        {t}
-                      </span>
-                    ))}
+                    <GuestTagBadges tags={g.tags} size="xs" />
                   </span>
                   <span className="text-xs text-zinc-500">
                     {[g.phone, g.email, `${g.visits} ${g.visits === 1 ? "visit" : "visits"}`, g.venues.slice(0, 3).join(", ")].filter(Boolean).join(" · ")}
@@ -439,6 +436,12 @@ export function NewBookingForm({
           <p className="-mt-1 text-xs text-zinc-500">A future booking needs a phone number or email.</p>
         )}
 
+        {pickedGuest && pickedGuest.tags.length > 0 && (
+          <div className="-mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-zinc-500">Guest tags:</span>
+            <GuestTagBadges tags={pickedGuest.tags} size="xs" />
+          </div>
+        )}
         {pickedGuest && (pickedGuest.allergies || pickedGuest.staffNotes || pickedGuest.noShows > 0) && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
             {pickedGuest.allergies && <p>Allergies on file: {pickedGuest.allergies}</p>}
