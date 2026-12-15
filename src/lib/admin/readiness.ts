@@ -49,9 +49,11 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
     {
       key: "contact",
       label: "Contact details",
-      done: !!(venue.phone && venue.email && venue.address),
+      // A phone number is optional: some venues don't have a public one, and
+      // the email is how guests reach them and what guest emails come from.
+      done: !!(venue.email && venue.address),
       required: true,
-      detail: "Phone, email and address. Guests see these on the booking page and every email, and the email address is what guest emails come from.",
+      detail: "Email and address, plus a phone number if the venue has one. Guests see these on the booking page and every email, and the email address is what guest emails come from.",
       href: `${base}/details`,
     },
     {

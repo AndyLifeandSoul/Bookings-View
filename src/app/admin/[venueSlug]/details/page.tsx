@@ -158,7 +158,7 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Phone">
-              <input type="tel" name="phone" defaultValue={venue.phone ?? ""} className={input} />
+              <input type="tel" name="phone" defaultValue={venue.phone ?? ""} placeholder="Leave blank if there isn't one" className={input} />
             </Field>
             <Field label="Email" hint="Guest emails are sent from and replied to this address.">
               <input type="email" name="email" defaultValue={venue.email ?? ""} placeholder="bookings@venuename.co.uk" className={input} />
@@ -174,7 +174,7 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
         {isOwner && (
           <Block title="Card payments">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Company name" hint="Must match the Dojo account.">
+              <Field label="Company name" hint="The registered company name, exactly as on the Dojo contract (e.g. Life&Soul Ltd). Shown on the booking page and in the terms.">
                 <input type="text" name="legalEntityName" defaultValue={venue.legalEntityName ?? ""} className={input} />
               </Field>
               <Field label="Dojo account">
