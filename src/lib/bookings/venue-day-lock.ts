@@ -1,5 +1,4 @@
-import { prisma } from "@/lib/db/client";
-import type { Prisma } from "@/generated/prisma";
+import { prisma, type DbTransaction } from "@/lib/db/client";
 
 /**
  * Runs `fn` in a transaction holding a lock on one venue's night (audit
@@ -16,7 +15,7 @@ export function venueDayLockKey(venueId: string, date: Date): string {
   return `bookmein:${venueId}:${date.toISOString().slice(0, 10)}`;
 }
 
-export async function withVenueDayLock<T>(venueId: string, date: Date, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+export async function withVenueDayLock<T>(venueId: string, date: Date, fn: (tx: DbTransaction) => Promise<T>): Promise<T> {
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${venueDayLockKey(venueId, date)}))`;

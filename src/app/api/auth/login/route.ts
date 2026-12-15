@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
+import { asSystem } from "@/lib/db/company-context";
 import { verifyPassword } from "@/lib/auth/password";
 import { issueSession } from "@/lib/auth/issue-session";
 import { TOO_MANY, clientIp, createCodeChallenge, ipBlocked, isLocked, recordFailure } from "@/lib/auth/login-guard";
@@ -15,7 +16,16 @@ interface LoginBody {
  * challenge for /api/auth/login/code instead. See login-guard.ts for the
  * limits on wrong attempts.
  */
+/**
+ * Signing in comes before knowing which company the login belongs to, so
+ * the whole sign-in runs as deliberate cross-company work (see
+ * lib/db/company-context.ts).
+ */
 export async function POST(request: NextRequest) {
+  return asSystem("login", () => signIn(request));
+}
+
+async function signIn(request: NextRequest) {
   const body = (await request.json().catch(() => ({}))) as LoginBody;
   const email = body.email?.trim().toLowerCase();
   const password = body.password;

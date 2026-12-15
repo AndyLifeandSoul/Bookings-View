@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/db/client";
-import type { Prisma } from "@/generated/prisma";
 
-type Db = Prisma.TransactionClient | typeof prisma;
+import type { Db } from "@/lib/db/client";
 
 /**
  * Adds a line to a booking's change history (BookingEvent), shown on the

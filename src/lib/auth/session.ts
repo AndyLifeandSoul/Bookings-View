@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { cookies } from "next/headers";
 import type { StaffRole } from "@/generated/prisma";
 import { prisma } from "@/lib/db/client";
+import { asSystem } from "@/lib/db/company-context";
 
 export const SESSION_COOKIE_NAME = "ls_staff_session";
 
@@ -71,6 +72,8 @@ export interface LiveSession extends StaffSessionClaims {
    * (audit H8). Always false for venue (STAFF) logins.
    */
   needsTwoStep: boolean;
+  /** The company this login belongs to. Everything it sees is that company's. */
+  companyId: string;
 }
 
 /**
@@ -82,9 +85,11 @@ export interface LiveSession extends StaffSessionClaims {
 export async function loadLiveSession(token: string): Promise<LiveSession | null> {
   const claims = await verifySessionToken(token);
   if (!claims?.staffUserId) return null;
-  const user = await prisma.staffUser.findUnique({
+  // Finding the login comes before knowing its company, so it's deliberate cross-company work.
+  const user = await asSystem("session", () => prisma.staffUser.findUnique({
     where: { id: claims.staffUserId },
     select: {
+      companyId: true,
       active: true,
       role: true,
       name: true,
@@ -93,7 +98,7 @@ export async function loadLiveSession(token: string): Promise<LiveSession | null
       sessionsValidAfter: true,
       venue: { select: { id: true, slug: true, name: true } },
     },
-  });
+  }));
   if (!user || !user.active) return null;
   if (user.role === "STAFF" && !user.venue) return null;
   if (user.sessionsValidAfter && (claims.iat ?? 0) < Math.floor(user.sessionsValidAfter.getTime() / 1000)) return null;
@@ -106,6 +111,7 @@ export async function loadLiveSession(token: string): Promise<LiveSession | null
     venueSlug: user.venue?.slug ?? null,
     venueName: user.venue?.name ?? null,
     needsTwoStep: user.role !== "STAFF" && !user.totpEnabledAt,
+    companyId: user.companyId,
   };
 }
 

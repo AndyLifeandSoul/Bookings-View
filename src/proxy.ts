@@ -13,6 +13,11 @@ import { SESSION_COOKIE_NAME, loadLiveSession } from "@/lib/auth/session";
  */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  // Passes the address on to the app, so the multi-company check (see
+  // lib/db/request-scope.ts) can say where a query came from.
+  const forwarded = new Headers(request.headers);
+  forwarded.set("x-bmi-path", pathname);
+  const pass = () => NextResponse.next({ request: { headers: forwarded } });
 
   // Has to stay open regardless of session state — this is the endpoint
   // that CREATES the session. Gating it the same as everything else is a
@@ -34,11 +39,11 @@ export async function proxy(request: NextRequest) {
   // /api/health is Railway's deploy check: it has to answer without a
   // session, and it returns nothing but ok / not ok.
   if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/") || pathname === "/api/health") {
-    return NextResponse.next();
+    return pass();
   }
   // Forgot-password pages are for people who can't sign in.
   if (pathname === "/forgot-password" || pathname.startsWith("/reset-password")) {
-    return NextResponse.next();
+    return pass();
   }
 
   // The login is checked against the database on every request (audit H3):
@@ -52,7 +57,7 @@ export async function proxy(request: NextRequest) {
     // OWNER/MANAGER land on the admin dashboard, STAFF on their venue's
     // diary, rather than everyone always landing on /staff.
     if (session) return NextResponse.redirect(new URL("/", request.url));
-    return NextResponse.next();
+    return pass();
   }
 
   if (!session) {
@@ -81,7 +86,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/staff", request.url));
   }
 
-  return NextResponse.next();
+  return pass();
 }
 
 export const config = {
