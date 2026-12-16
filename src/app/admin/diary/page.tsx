@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarOff, ChevronRight } from "lucide-react";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { Card } from "@/components/ui/card";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * between venues without a trip back through this picker.
  */
 export default async function AdminDiaryPickerPage() {
-  const venues = await listActiveVenues();
+  const { venues } = await requireAdminScope();
 
   return (
     // See admin/page.tsx's doc comment, every direct child of /admin

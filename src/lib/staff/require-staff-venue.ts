@@ -42,11 +42,12 @@ export async function requireStaffVenue(
     select: { id: true, slug: true, name: true, active: true, timezone: true },
   });
 
-  // A STAFF login can use its own venue and any extra ones an owner has
-  // given it (shared buildings, see StaffUserVenue). Anything else goes
-  // back to its own venue.
-  if (session.role === "STAFF" && session.venueSlug !== venueSlug && !(venue && (await canUseVenue(session, venue.id)))) {
-    redirect(`/staff/${session.venueSlug}`);
+  // Owners can use every venue. A manager only the venues an owner has
+  // given them, and a STAFF login its own venue plus any extra ones (see
+  // lib/staff/venue-access.ts). Anything else goes back to a venue they can
+  // use: their own, or the first one they've been given.
+  if (session.role !== "OWNER" && session.venueSlug !== venueSlug && !(venue && (await canUseVenue(session, venue.id)))) {
+    redirect(session.venueSlug ? `/staff/${session.venueSlug}` : "/staff");
   }
   if (!venue || !venue.active) notFound();
 

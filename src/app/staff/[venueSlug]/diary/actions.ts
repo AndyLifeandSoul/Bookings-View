@@ -61,7 +61,7 @@ export async function moveBookingTable(params: {
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+  if (!(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That booking doesn't belong to your venue." };
   }
   const actor = actorLabel(session, params.actedBy);
@@ -165,7 +165,7 @@ export async function swapBookingTables(params: {
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+  if (!(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That booking doesn't belong to your venue." };
   }
   const actor = actorLabel(session, params.actedBy);
@@ -260,7 +260,7 @@ export async function createWalkIn(params: {
 
   const session = await getCurrentStaffSession();
   if (!session) return { ok: false, error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+  if (!(await canUseVenue(session, venueId))) {
     return { ok: false, error: "That venue isn't yours." };
   }
   const actor = actorLabel(session, params.actedBy);

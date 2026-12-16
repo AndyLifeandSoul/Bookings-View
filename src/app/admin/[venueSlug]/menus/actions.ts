@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
+import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 /** venueId comes from a hidden form field (set from the page's route param) - admin sessions are venue-independent, see requireAdminVenue(). */
 async function resolveVenue(formData: FormData): Promise<{ id: string; slug: string } | { error: string }> {
   const venueId = String(formData.get("venueId") ?? "").trim();
   if (!venueId) return { error: "Missing venue." };
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return { error: "Unknown venue." };
   return venue;
 }
@@ -175,7 +176,7 @@ export async function updateMenuCategory(formData: FormData): Promise<ActionResu
  */
 export async function reorderMenuCategories(venueId: string, orderedIds: string[]): Promise<void> {
   await requireAdminSession();
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return;
 
   const owned = await prisma.menuCategory.findMany({ where: { venueId: venue.id }, select: { id: true } });

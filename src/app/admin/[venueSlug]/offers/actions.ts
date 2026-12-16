@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
+import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 async function venueFrom(formData: FormData): Promise<{ id: string; slug: string } | { error: string }> {
   const venueId = String(formData.get("venueId") ?? "").trim();
-  const venue = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } }) : null;
+  const venue = venueId ? await adminVenueById(venueId) : null;
   return venue ?? { error: "Unknown venue." };
 }
 

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { PillNav } from "@/components/pill-nav";
+import { activeVenuesFor } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,8 @@ export default async function AdminVenueLayout({
   params: Promise<{ venueSlug: string }>;
 }) {
   const { venueSlug } = await params;
-  const [{ venue }, venues] = await Promise.all([requireAdminVenue(venueSlug), listActiveVenues()]);
+  const { venue, session } = await requireAdminVenue(venueSlug);
+  const venues = await activeVenuesFor(session);
 
   // Staff Accounts deliberately isn't here, it's not a per-venue concept
   // (see /admin/staff/page.tsx's doc comment), so it's a standalone

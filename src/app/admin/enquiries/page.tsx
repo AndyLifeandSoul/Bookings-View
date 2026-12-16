@@ -4,6 +4,7 @@ import { getOpenEnquiries, type OpenEnquiry } from "@/lib/admin/get-open-enquiri
 import { Card } from "@/components/ui/card";
 import { ClickableRow } from "@/components/clickable-row";
 import { clock } from "@/lib/time/clock";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,8 @@ export const dynamic = "force-dynamic";
  * without a wall of repeated venue names to read past.
  */
 export default async function AdminEnquiriesPage() {
-  const enquiries = await getOpenEnquiries();
+  const { scope } = await requireAdminScope();
+  const enquiries = await getOpenEnquiries(scope);
   const byVenue = groupByVenue(enquiries);
 
   return (

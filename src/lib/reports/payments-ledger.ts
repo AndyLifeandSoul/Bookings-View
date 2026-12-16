@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 /**
  * The payments ledger (Admin > Reports > Payments, and its CSV): every
@@ -119,8 +120,8 @@ function nextDay(ymd: string): string {
 /** At most this many rows on screen; the totals and the CSV always cover everything. */
 export const LEDGER_SCREEN_LIMIT = 500;
 
-export async function loadLedger(opts: { venueId?: string; from: string; to: string; by: LedgerDateBy; status: LedgerStatusFilter }): Promise<LedgerRow[]> {
-  const venue = opts.venueId ? { venueId: opts.venueId } : {};
+export async function loadLedger(opts: { scope: VenueScope; venueId?: string; from: string; to: string; by: LedgerDateBy; status: LedgerStatusFilter }): Promise<LedgerRow[]> {
+  const venue = venueWhere(opts.scope, opts.venueId);
   const dateWhere =
     opts.by === "booking"
       ? { bookingDate: { gte: new Date(`${opts.from}T00:00:00.000Z`), lte: new Date(`${opts.to}T00:00:00.000Z`) } }
@@ -184,10 +185,10 @@ export async function loadLedger(opts: { venueId?: string; from: string; to: str
  * going ahead): not really income until the booking takes place. No-show
  * fees aren't included, they're charged after the event.
  */
-export async function heldForUpcoming(venueId: string | undefined, today: string): Promise<{ pence: number; bookings: number }> {
+export async function heldForUpcoming(scope: VenueScope, venueId: string | undefined, today: string): Promise<{ pence: number; bookings: number }> {
   const payments = await prisma.payment.findMany({
     where: {
-      ...(venueId ? { venueId } : {}),
+      ...venueWhere(scope, venueId),
       status: "CAPTURED",
       purpose: { not: "NO_SHOW_FEE" },
       bookingDate: { gte: new Date(`${today}T00:00:00.000Z`) },

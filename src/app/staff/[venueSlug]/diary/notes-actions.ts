@@ -30,7 +30,7 @@ function cleanText(raw: unknown): string | null {
 async function signedInFor(venueId: string) {
   const session = await getCurrentStaffSession();
   if (!session || session.needsTwoStep) return { error: "Not signed in." } as const;
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) return { error: "That isn't your venue." } as const;
+  if (!(await canUseVenue(session, venueId))) return { error: "That isn't your venue." } as const;
   return { session } as const;
 }
 

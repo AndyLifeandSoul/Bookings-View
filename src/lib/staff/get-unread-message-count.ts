@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 /** Count of unread inbound messages for this venue's bookings, drives the Messages tab badge. See Message.read's doc comment for why only INBOUND matters here. */
 export async function getUnreadMessageCount(venueId: string): Promise<number> {
@@ -8,9 +9,9 @@ export async function getUnreadMessageCount(venueId: string): Promise<number> {
 }
 
 
-/** Count of unread inbound messages across EVERY venue, for the admin (cross-venue) Messages tab badge. OWNER/MANAGER only reach this, so it's deliberately unscoped. */
-export async function getUnreadMessageCountAllVenues(): Promise<number> {
+/** Count of unread inbound messages across every venue the login can use (null scope: every venue), for the admin Messages tab badge. */
+export async function getUnreadMessageCountAllVenues(scope: VenueScope): Promise<number> {
   return prisma.message.count({
-    where: { direction: "INBOUND", read: false },
+    where: { direction: "INBOUND", read: false, ...(scope ? { booking: venueWhere(scope) } : {}) },
   });
 }

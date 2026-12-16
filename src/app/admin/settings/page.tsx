@@ -6,13 +6,17 @@ import { prisma } from "@/lib/db/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { venueReadiness } from "@/lib/admin/readiness";
+import { staffVenueIds } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
 /** Venue picker, Settings' whole job is choosing which venue's admin pages to open (Andy's spec: "clicking on that venue opens the admin page for that venue"). Includes inactive venues too (greyed out), unlike listActiveVenues(), since an OWNER managing the estate still needs to reach a paused venue's settings. */
 export default async function SettingsVenuePickerPage() {
   const session = await requireAdminSession();
+  // Owners see every venue; a manager only the ones they've been given.
+  const scope = await staffVenueIds(session);
   const venues = await prisma.venue.findMany({
+    where: scope ? { id: { in: scope } } : {},
     orderBy: { name: "asc" },
     select: { id: true, slug: true, name: true, active: true, address: true, logoImageType: true, logoUrl: true, updatedAt: true },
   });

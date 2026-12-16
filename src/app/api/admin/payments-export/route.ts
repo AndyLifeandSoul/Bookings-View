@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { csvCell } from "@/lib/csv";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { loadLedger, type LedgerStatusFilter } from "@/lib/reports/payments-ledger";
+import { staffVenueIds } from "@/lib/staff/venue-access";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES: LedgerStatusFilter[] = ["all", "paid", "refunded", "awaiting", "failed"];
@@ -19,7 +20,7 @@ const STATUSES: LedgerStatusFilter[] = ["all", "paid", "refunded", "awaiting", "
 export async function GET(request: NextRequest) {
   const session = await getCurrentStaffSession();
   if (!session) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  if (session.role === "STAFF") return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  if (session.role === "STAFF" || session.needsTwoStep) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
   const p = request.nextUrl.searchParams;
   const from = p.get("from") ?? "";
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
   const by = p.get("by") === "paid" ? "paid" : "booking";
   const status = (STATUSES as string[]).includes(p.get("status") ?? "") ? (p.get("status") as LedgerStatusFilter) : "all";
 
-  const rows = await loadLedger({ venueId, from, to, by, status });
+  const rows = await loadLedger({ scope: await staffVenueIds(session), venueId, from, to, by, status });
   const money = (pence: number) => (pence / 100).toFixed(2);
   const ukTime = (d: Date | null, timeZone: string) =>
     d ? new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(d).replace(",", "") : "";

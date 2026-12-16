@@ -23,7 +23,7 @@ import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
 async function access(venueId: string, formData: FormData): Promise<{ name: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) return { error: "That enquiry doesn't belong to your venue." };
+  if (!(await canUseVenue(session, venueId))) return { error: "That enquiry doesn't belong to your venue." };
   const name = actorLabel(session, formData.get(ACTED_BY_FIELD));
   return name ? { name } : { error: NAME_NEEDED };
 }

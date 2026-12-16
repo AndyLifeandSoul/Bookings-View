@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 export interface CustomerFilters {
+  /** The venues the signed-in login can use (null for every venue). */
+  scope: VenueScope;
   venueId?: string;
   marketingOptIn?: boolean;
   /** Bookings on or after this date (inclusive). */
@@ -46,7 +49,7 @@ export interface Customer {
 export async function getCustomers(filters: CustomerFilters): Promise<Customer[]> {
   const bookings = await prisma.booking.findMany({
     where: {
-      venueId: filters.venueId,
+      ...venueWhere(filters.scope, filters.venueId),
       // Walk-ins are table blockers, not customers — see Booking.isWalkIn's
       // doc comment. Excluded here so they never reach the Customers page or
       // (since this is that page's data source) its CSV export either.

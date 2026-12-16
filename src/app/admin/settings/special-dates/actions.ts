@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { readSpecialDatesCsv } from "@/lib/import/special-dates-csv";
 import { clock } from "@/lib/time/clock";
+import { staffVenueIds } from "@/lib/staff/venue-access";
 
 export interface PlannedRow {
   line: number;
@@ -25,11 +26,14 @@ function label(from: string, to: string): string {
 
 /** Works out what the file would do, and does it when `apply` is true. Dates a venue already has a special date on are left alone. */
 async function run(text: string, apply: boolean): Promise<Plan> {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   if (text.length > 500_000) return { error: "That file is too big." };
   const { rows, problems } = readSpecialDatesCsv(text);
   if (problems.length) return { error: problems.join(" ") };
-  const venues = await prisma.venue.findMany({ select: { id: true, slug: true, name: true } });
+  // "All venues" means every venue this login can use: all of them for an
+  // owner, only their own for a manager.
+  const scope = await staffVenueIds(session);
+  const venues = await prisma.venue.findMany({ where: scope ? { id: { in: scope } } : {}, select: { id: true, slug: true, name: true } });
   const find = (t: string) => {
     const k = t.trim().toLowerCase();
     if (k === "all" || k === "all venues") return venues;

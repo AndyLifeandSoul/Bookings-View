@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +28,17 @@ export function CreateStaffForm({ venues }: { venues: VenueOption[] }) {
           </div>
         </div>
       ) : (
-        <form action={formAction} className="flex flex-col gap-4">
+        <form
+          // Submitted by hand rather than with action={...}, so a mistake
+          // (like no venue ticked) doesn't clear what's been typed and
+          // flip the role back to Staff.
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            startTransition(() => formAction(fd));
+          }}
+          className="flex flex-col gap-4"
+        >
           {state?.error && (
             <p className="animate-in rounded-lg border border-red-100 bg-[var(--danger-soft)] px-3 py-2 text-sm text-[var(--danger-soft-text)]">
               {state.error}
@@ -54,7 +64,7 @@ export function CreateStaffForm({ venues }: { venues: VenueOption[] }) {
                 className="rounded-md border border-zinc-300 px-3 py-2"
               >
                 <option value="STAFF">Staff (one venue)</option>
-                <option value="MANAGER">Manager (every venue)</option>
+                <option value="MANAGER">Manager (venues you choose)</option>
                 <option value="OWNER">Owner (every venue)</option>
               </select>
             </label>
@@ -72,6 +82,20 @@ export function CreateStaffForm({ venues }: { venues: VenueOption[] }) {
               </label>
             )}
           </div>
+          {role === "MANAGER" && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="text-sm font-medium text-zinc-700">Venues they look after</legend>
+              <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+                {venues.map((v) => (
+                  <label key={v.id} className="flex items-center gap-2 text-sm text-zinc-700">
+                    <input type="checkbox" name="managerVenueId" value={v.id} className="h-4 w-4 rounded border-zinc-300" />
+                    {v.name}
+                  </label>
+                ))}
+              </div>
+              <span className="text-xs text-zinc-500">They only see these venues. Owners see every venue.</span>
+            </fieldset>
+          )}
           <div>
             <button type="submit" disabled={pending} className={buttonStyles("primary", "md")}>
               {pending ? "Creating…" : "Create account"}

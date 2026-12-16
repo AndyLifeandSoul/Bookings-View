@@ -54,7 +54,7 @@ async function requireVenueAccess(
 ): Promise<{ staffUserId: string; actor: string } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+  if (!(await canUseVenue(session, venueId))) {
     return { error: "That booking doesn't belong to your venue." };
   }
   const actor = formData ? actorLabel(session, formData.get(ACTED_BY_FIELD)) : session.name;

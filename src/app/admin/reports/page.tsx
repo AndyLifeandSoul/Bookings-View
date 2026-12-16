@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { prisma } from "@/lib/db/client";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { summarise, type Count } from "@/lib/reports/summarise";
 import { occasionLabel } from "@/lib/bookings/occasions";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ReportTabs } from "./report-tabs";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
+import { venueWhere } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -107,11 +108,11 @@ function Bars({ title, rows, unit, extraUnit, format }: { title: string; rows: C
  */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ venueId?: string; period?: string }> }) {
   const sp = await searchParams;
-  const venues = await listActiveVenues();
+  const { scope, venues } = await requireAdminScope();
   const venueId = venues.some((v) => v.id === sp.venueId) ? sp.venueId : undefined;
   const period = PERIODS.some((p) => p.key === sp.period) ? sp.period! : "30";
   const { from, to } = periodRange(period);
-  const where = { ...(venueId ? { venueId } : {}), date: { gte: from, lte: to } };
+  const where = { ...venueWhere(scope, venueId), date: { gte: from, lte: to } };
 
   const [bookings, payments, upcoming] = await Promise.all([
     prisma.booking.findMany({
@@ -133,13 +134,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       },
     }),
     prisma.payment.findMany({
-      where: { ...(venueId ? { venueId } : {}), bookingDate: { gte: from, lte: to } },
+      where: { ...venueWhere(scope, venueId), bookingDate: { gte: from, lte: to } },
       select: { status: true, purpose: true, amountInPence: true, refundedAmountInPence: true },
     }),
     period === "next30"
       ? Promise.resolve(null)
       : prisma.booking.aggregate({
-          where: { ...(venueId ? { venueId } : {}), date: { gte: utcDay(new Date()), lte: addDays(utcDay(new Date()), 13) }, status: { in: ["CONFIRMED"] } },
+          where: { ...venueWhere(scope, venueId), date: { gte: utcDay(new Date()), lte: addDays(utcDay(new Date()), 13) }, status: { in: ["CONFIRMED"] } },
           _sum: { partySize: true },
           _count: true,
         }),

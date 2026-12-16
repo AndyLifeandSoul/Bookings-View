@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { Card } from "@/components/ui/card";
 import { clock } from "@/lib/time/clock";
+import { staffVenueIds, venueWhere } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +18,11 @@ export const dynamic = "force-dynamic";
  * account uses the per-venue page instead, which shows only their venue.
  */
 export default async function AdminMessagesPage() {
-  await requireAdminSession();
+  const session = await requireAdminSession();
+  const scope = await staffVenueIds(session);
 
   const bookings = await prisma.booking.findMany({
-    where: { messages: { some: { direction: "INBOUND", read: false } } },
+    where: { ...venueWhere(scope), messages: { some: { direction: "INBOUND", read: false } } },
     include: {
       venue: { select: { slug: true, name: true } },
       bookingType: { select: { name: true } },

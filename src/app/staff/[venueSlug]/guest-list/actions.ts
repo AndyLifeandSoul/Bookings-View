@@ -9,7 +9,7 @@ import { canUseVenue } from "@/lib/staff/venue-access";
 async function access(venueId: string) {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." } as const;
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) return { error: "That venue isn't yours." } as const;
+  if (!(await canUseVenue(session, venueId))) return { error: "That venue isn't yours." } as const;
   const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
   if (!venue) return { error: "Unknown venue." } as const;
   return { session, venue };

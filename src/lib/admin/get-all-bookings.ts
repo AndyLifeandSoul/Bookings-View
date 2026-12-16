@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 export type AllBookingsSort = "receivedDesc" | "receivedAsc" | "bookingDesc" | "bookingAsc";
 
 export interface AllBookingsFilters {
+  /** The venues the signed-in login can use (null for every venue). */
+  scope: VenueScope;
   venueId?: string;
   /** Booking type NAME (not slug/id) - see this function's doc comment for why. */
   bookingTypeName?: string;
@@ -44,7 +47,7 @@ export async function getAllBookings(filters: AllBookingsFilters): Promise<AllBo
   const rows = await prisma.booking.findMany({
     where: {
       status: "CONFIRMED",
-      venueId: filters.venueId,
+      ...venueWhere(filters.scope, filters.venueId),
       bookingType: filters.bookingTypeName ? { name: filters.bookingTypeName } : undefined,
       ...(filters.dateFrom || filters.dateTo ? { date: { gte: filters.dateFrom, lte: filters.dateTo } } : {}),
     },
@@ -91,9 +94,9 @@ function sortToOrderBy(sort: AllBookingsSort | undefined) {
 }
 
 /** Every distinct active booking-type name across every venue, alphabetical - for the filter dropdown. */
-export async function listBookingTypeNames(): Promise<string[]> {
+export async function listBookingTypeNames(scope: VenueScope): Promise<string[]> {
   const rows = await prisma.bookingType.findMany({
-    where: { active: true },
+    where: { ...venueWhere(scope), active: true },
     distinct: ["name"],
     select: { name: true },
     orderBy: { name: "asc" },

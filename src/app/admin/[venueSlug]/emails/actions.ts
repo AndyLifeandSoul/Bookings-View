@@ -5,12 +5,13 @@ import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
 import { EMAIL_KINDS } from "./kinds";
+import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 /** Saves the venue's wording for one guest email. Blank fields fall back to the standard wording. */
 export async function saveEmailCopy(formData: FormData): Promise<ActionResult> {
   await requireAdminSession();
   const venueId = String(formData.get("venueId") ?? "").trim();
-  const venue = venueId ? await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } }) : null;
+  const venue = venueId ? await adminVenueById(venueId) : null;
   if (!venue) return { error: "Unknown venue." };
   const kind = String(formData.get("kind") ?? "");
   if (!EMAIL_KINDS.some((k) => k.kind === kind)) return { error: "Unknown email." };

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 export interface OpenEnquiry {
   id: string;
@@ -23,9 +24,10 @@ export interface OpenEnquiry {
  * enquiries, and if it ever does, that's exactly the kind of thing this
  * page exists to surface, not hide behind a limit.
  */
-export async function getOpenEnquiries(): Promise<OpenEnquiry[]> {
+/** `scope`: the venues the signed-in login can use (null for every venue). */
+export async function getOpenEnquiries(scope: VenueScope): Promise<OpenEnquiry[]> {
   const rows = await prisma.booking.findMany({
-    where: { status: "ENQUIRY" },
+    where: { ...venueWhere(scope), status: "ENQUIRY" },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
     select: {
       id: true,

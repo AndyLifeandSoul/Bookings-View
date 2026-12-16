@@ -7,6 +7,7 @@ import { customerIdentity, getCustomerProfile, guestHistory, guestStats } from "
 import { GuestPanel } from "@/components/guest-panel";
 import { Card } from "@/components/ui/card";
 import { updateCustomerProfile } from "../../actions";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -16,13 +17,14 @@ export const dynamic = "force-dynamic";
  * so no email or phone number ever sits in the address bar.
  */
 export default async function CustomerProfilePage({ params }: { params: Promise<{ bookingId: string }> }) {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const { bookingId } = await params;
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true, customerId: true },
+    select: { id: true, venueId: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true, customerId: true },
   });
-  if (!booking) notFound();
+  // A manager can only open guests from bookings at their own venues.
+  if (!booking || !(await canUseVenue(session, booking.venueId))) notFound();
   const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) notFound();
   const [profile, visits] = await Promise.all([getCustomerProfile(identity), guestHistory(identity)]);

@@ -12,11 +12,11 @@ import type { StaffRole } from "@/generated/prisma";
 const ROLES: StaffRole[] = ["OWNER", "MANAGER", "STAFF"];
 
 /**
- * Managing logins is a step up from the rest of /admin (a MANAGER can edit
- * every venue's hours/booking-types/menus, but creating a login that can do
- * the same is a different level of trust) — restricted to OWNER, checked
- * here on every action rather than just by hiding the nav link, same
- * defense-in-depth reasoning as every other requireAdminSession() call.
+ * Managing logins is a step up from the rest of /admin (a manager can edit
+ * their venues' hours, booking types and menus, but creating a login, or
+ * choosing which venues a login can see, is a different level of trust),
+ * so it's restricted to OWNER, checked here on every action rather than
+ * just by hiding the nav link.
  */
 async function requireOwnerSession() {
   const session = await requireAdminSession();
@@ -57,12 +57,23 @@ export async function createStaffUser(formData: FormData): Promise<CreateStaffRe
 
   if (role === "STAFF" && !venueId) return { error: "STAFF accounts need a venue, its login is tied to one." };
   if (role !== "STAFF" && venueId) {
-    return { error: `${role} accounts are venue-independent. Clear the venue, or pick STAFF instead.` };
+    return { error: `${role} accounts don't have a home venue. Clear the venue, or pick STAFF instead.` };
   }
   if (venueId) {
     const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true } });
     if (!venue) return { error: "Unknown venue." };
   }
+  // A manager only sees the venues ticked here (owners see every venue).
+  const managerVenueIds =
+    role === "MANAGER"
+      ? (
+          await prisma.venue.findMany({
+            where: { id: { in: formData.getAll("managerVenueId").map(String).filter(Boolean) } },
+            select: { id: true },
+          })
+        ).map((v) => v.id)
+      : [];
+  if (role === "MANAGER" && managerVenueIds.length === 0) return { error: "Tick at least one venue this manager looks after." };
 
   const existing = await prisma.staffUser.findUnique({ where: { email } });
   if (existing) return { error: `An account already exists for ${email}.` };
@@ -70,7 +81,16 @@ export async function createStaffUser(formData: FormData): Promise<CreateStaffRe
   const plaintextPassword = generatePassword();
   const passwordHash = await hashPassword(plaintextPassword);
 
-  await prisma.staffUser.create({ data: { name, email, role, venueId, passwordHash } });
+  await prisma.staffUser.create({
+    data: {
+      name,
+      email,
+      role,
+      venueId,
+      passwordHash,
+      extraVenues: managerVenueIds.length ? { create: managerVenueIds.map((id) => ({ venueId: id })) } : undefined,
+    },
+  });
   revalidatePath("/admin/staff");
   return { generatedPassword: plaintextPassword };
 }
@@ -133,9 +153,10 @@ export async function unlockStaff(formData: FormData): Promise<ActionResult> {
 }
 
 /**
- * Sets the extra venues a STAFF login can also use (StaffUserVenue), for
- * venues sharing a building and a laptop. OWNER only, like the rest of
- * this page. Its own venue is never stored here.
+ * Sets which venues a login can use (StaffUserVenue). For a MANAGER that's
+ * every venue they can see (at least one). For a STAFF login it's the extra
+ * venues beyond its own, for venues sharing a building and a laptop; its
+ * own venue is never stored here. OWNER only, like the rest of this page.
  */
 export async function setStaffExtraVenues(formData: FormData): Promise<ActionResult> {
   const session = await requireAdminSession();
@@ -143,9 +164,10 @@ export async function setStaffExtraVenues(formData: FormData): Promise<ActionRes
   const id = String(formData.get("id") ?? "");
   const user = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, role: true, venueId: true } });
   if (!user) return { error: "That account no longer exists." };
-  if (user.role !== "STAFF") return { error: "Owners and managers already see every venue." };
+  if (user.role === "OWNER") return { error: "Owners already see every venue." };
   const wanted = formData.getAll("extraVenueId").map(String).filter((v) => v && v !== user.venueId);
   const valid = wanted.length ? await prisma.venue.findMany({ where: { id: { in: wanted } }, select: { id: true } }) : [];
+  if (user.role === "MANAGER" && valid.length === 0) return { error: "A manager needs at least one venue." };
   await prisma.$transaction([
     prisma.staffUserVenue.deleteMany({ where: { staffUserId: id } }),
     prisma.staffUserVenue.createMany({ data: valid.map((v) => ({ staffUserId: id, venueId: v.id })) }),

@@ -5,12 +5,13 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
+import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 /** venueId comes from a hidden form field, same pattern as every other admin actions.ts, see booking-types/actions.ts's resolveVenue() doc comment. */
 async function resolveVenue(formData: FormData): Promise<{ id: string; slug: string } | { error: string }> {
   const venueId = String(formData.get("venueId") ?? "").trim();
   if (!venueId) return { error: "Missing venue." };
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return { error: "Unknown venue." };
   return venue;
 }

@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Standalone top-level tab (/admin/staff), not nested under any venue,
- * staff accounts aren't a per-venue concept (OWNER/MANAGER see every venue;
- * STAFF's one venue is just a field on the row), so this doesn't belong in
+ * staff accounts aren't a per-venue concept (owners see every venue, a
+ * manager the venues ticked here, STAFF its own venue plus any extras), so this doesn't belong in
  * a venue's settings sub-nav. OWNER-only, checked here (redirect) and again
  * in every action in ./actions.ts (defence in depth, same as the rest of
  * /admin).
@@ -61,12 +61,30 @@ export default async function StaffAccountsPage() {
                   <td className="px-4 py-3 text-zinc-600">{user.email}</td>
                   <td className="px-4 py-3 text-zinc-600">{roleLabel(user.role)}</td>
                   <td className="px-4 py-3 text-zinc-600">
-                    {user.venue?.name ?? "Every venue"}
-                    {user.extraVenues.length > 0 && (
-                      <span className="block text-xs text-zinc-500">also {user.extraVenues.map((e) => e.venue.name).join(", ")}</span>
+                    {user.role === "OWNER" ? (
+                      "Every venue"
+                    ) : user.role === "MANAGER" ? (
+                      user.extraVenues.length ? (
+                        user.extraVenues.map((e) => e.venue.name).sort().join(", ")
+                      ) : (
+                        <span className="text-[var(--danger)]">No venues yet</span>
+                      )
+                    ) : (
+                      <>
+                        {user.venue?.name}
+                        {user.extraVenues.length > 0 && (
+                          <span className="block text-xs text-zinc-500">also {user.extraVenues.map((e) => e.venue.name).join(", ")}</span>
+                        )}
+                      </>
                     )}
-                    {user.role === "STAFF" && (
-                      <ExtraVenuesControl id={user.id} ownVenueId={user.venueId} venues={venues} selected={user.extraVenues.map((e) => e.venueId)} />
+                    {user.role !== "OWNER" && (
+                      <ExtraVenuesControl
+                        id={user.id}
+                        ownVenueId={user.venueId}
+                        venues={venues}
+                        selected={user.extraVenues.map((e) => e.venueId)}
+                        manager={user.role === "MANAGER"}
+                      />
                     )}
                   </td>
                   <td className="px-4 py-3">

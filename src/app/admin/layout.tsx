@@ -1,6 +1,7 @@
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { getUnreadMessageCountAllVenues } from "@/lib/staff/get-unread-message-count";
 import { TopBar } from "@/components/top-bar";
+import { staffVenueIds } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await requireAdminSession();
-  const unreadCount = await getUnreadMessageCountAllVenues();
+  const unreadCount = await getUnreadMessageCountAllVenues(await staffVenueIds(session));
 
   return (
     <>

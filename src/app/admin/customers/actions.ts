@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { customerIdentity, eraseCustomerData, setCustomerProfile } from "@/lib/admin/customer-record";
 import { prisma } from "@/lib/db/client";
+import { canUseVenue } from "@/lib/staff/venue-access";
 import { tagsFromForm } from "@/lib/admin/guest-tags";
 import type { ActionResult } from "@/components/action-form";
 
@@ -15,7 +16,7 @@ import type { ActionResult } from "@/components/action-form";
  * those bookings, their waiting list and guest list entries, and their
  * Customer row. Immediate and irreversible,
  * regardless of the automatic retention windows the data-retention cron
- * applies on a timer. Admin-only (requireAdminSession blocks STAFF); the
+ * applies on a timer. Owners only (see below); the
  * two-step confirm lives in the button component (see
  * erase-customer-button.tsx), this just does the deletion.
  *
@@ -24,7 +25,10 @@ import type { ActionResult } from "@/components/action-form";
  * the button isn't shown for it.
  */
 export async function eraseCustomer(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const session = await requireAdminSession();
+  // Erasing reaches the guest's bookings at every venue, so it's for owners
+  // only now that managers are limited to their own venues.
+  if (session.role !== "OWNER") return { error: "Only an owner can erase a guest's data." };
 
   const email = String(formData.get("email") ?? "").trim() || null;
   const phone = String(formData.get("phone") ?? "").trim() || null;
@@ -44,10 +48,10 @@ export async function eraseCustomer(formData: FormData): Promise<ActionResult> {
 
 /** Tags, allergies and private notes from the customer profile page, keyed by one of the guest's bookings. */
 export async function updateCustomerProfile(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const bookingId = String(formData.get("bookingId") ?? "");
-  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
-  if (!booking) return { error: "That guest's booking no longer exists." };
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { venueId: true, customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
+  if (!booking || !(await canUseVenue(session, booking.venueId))) return { error: "That guest's booking no longer exists." };
   const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
   if (!identity) return { error: "No email or phone to keep a guest record against." };
   await setCustomerProfile({

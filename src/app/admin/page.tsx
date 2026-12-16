@@ -2,12 +2,14 @@ import { CalendarCheck2, Users2, TrendingUp, Store } from "lucide-react";
 import { getDashboardStats } from "@/lib/admin/get-dashboard-stats";
 import { StatCard } from "@/components/ui/stat-card";
 import { Section, Card } from "@/components/ui/card";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
 /** The admin app's default landing page (Home). Cross-venue stats, see get-dashboard-stats.ts for the exact "today"/"this week" definitions and why covers-per-type merges same-named types across venues. */
 export default async function AdminHomePage() {
-  const stats = await getDashboardStats();
+  const { scope } = await requireAdminScope();
+  const stats = await getDashboardStats(scope);
 
   return (
     // The top-level /admin layout (unlike the venue-scoped [venueSlug]

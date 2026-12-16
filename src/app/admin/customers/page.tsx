@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Download, Users } from "lucide-react";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { getCustomers } from "@/lib/admin/get-customers";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EraseCustomerButton } from "./erase-customer-button";
 import { DateSelect } from "@/components/date-select";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +26,10 @@ interface SearchParams {
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const venues = await listActiveVenues();
+  const { session, scope, venues } = await requireAdminScope();
 
   const filters = {
+    scope,
     venueId: params.venueId || undefined,
     marketingOptIn: params.marketing === "yes" ? true : params.marketing === "no" ? false : undefined,
     dateFrom: params.dateFrom ? new Date(`${params.dateFrom}T00:00:00.000Z`) : undefined,
@@ -164,7 +165,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                       <Badge variant={c.marketingOptIn ? "success" : "neutral"}>{c.marketingOptIn ? "Opted in" : "No"}</Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {(c.email || c.phone) && <EraseCustomerButton email={c.email} phone={c.phone} name={c.name} bookingId={c.latestBookingId} />}
+                      {session.role === "OWNER" && (c.email || c.phone) && <EraseCustomerButton email={c.email} phone={c.phone} name={c.name} bookingId={c.latestBookingId} />}
                     </td>
                   </tr>
                 ))}

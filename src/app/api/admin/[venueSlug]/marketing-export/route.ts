@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { csvCell } from "@/lib/csv";
 import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
+import { canUseVenue } from "@/lib/staff/venue-access";
 
 /**
  * CSV download of customers who opted in to marketing at booking time —
@@ -14,11 +15,11 @@ import { getCurrentStaffSession } from "@/lib/auth/session";
 export async function GET(_request: Request, { params }: { params: Promise<{ venueSlug: string }> }) {
   const session = await getCurrentStaffSession();
   if (!session) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  if (session.role === "STAFF") return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  if (session.role === "STAFF" || session.needsTwoStep) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
   const { venueSlug } = await params;
   const venue = await prisma.venue.findUnique({ where: { slug: venueSlug }, select: { id: true, name: true } });
-  if (!venue) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
+  if (!venue || !(await canUseVenue(session, venue.id))) return NextResponse.json({ error: "Venue not found." }, { status: 404 });
 
   const bookings = await prisma.booking.findMany({
     where: { venueId: venue.id, marketingOptIn: true },

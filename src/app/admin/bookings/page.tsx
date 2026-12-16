@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { ClipboardList, Filter, X } from "lucide-react";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { getAllBookings, listBookingTypeNames, type AllBookingsSort } from "@/lib/admin/get-all-bookings";
 import { Card } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { ClickableRow } from "@/components/clickable-row";
 import { clock } from "@/lib/time/clock";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,8 @@ function startOfTodayUTC(): Date {
 /** Cross-venue confirmed bookings, filterable by venue, booking type, and date range, sortable by when the booking was made or when it's for. */
 export default async function AdminAllBookingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const [venues, bookingTypeNames] = await Promise.all([listActiveVenues(), listBookingTypeNames()]);
+  const { scope, venues } = await requireAdminScope();
+  const bookingTypeNames = await listBookingTypeNames(scope);
 
   const sort: AllBookingsSort = isSort(params.sort) ? params.sort : "receivedDesc";
 
@@ -46,6 +47,7 @@ export default async function AdminAllBookingsPage({ searchParams }: { searchPar
   // one that's passed, set "Date from" (and optionally "Date to") to reach
   // back before today; that's an explicit ask so it's honoured exactly.
   const filters = {
+    scope,
     venueId: params.venueId || undefined,
     bookingTypeName: params.bookingType || undefined,
     dateFrom: params.dateFrom ? new Date(`${params.dateFrom}T00:00:00.000Z`) : startOfTodayUTC(),

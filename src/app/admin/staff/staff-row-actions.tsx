@@ -89,22 +89,25 @@ export function ExtraVenuesControl({
   ownVenueId,
   venues,
   selected,
+  manager = false,
 }: {
   id: string;
   ownVenueId: string | null;
   venues: { id: string; name: string }[];
   selected: string[];
+  /** A manager's whole list of venues, rather than a staff login's extra ones. */
+  manager?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<ActionResult, FormData>(async (_prev, fd) => setStaffExtraVenues(fd), undefined);
   const others = venues.filter((v) => v.id !== ownVenueId);
   return (
     <details className="mt-1 text-xs">
       <summary className="cursor-pointer text-zinc-500 underline decoration-dotted underline-offset-2 hover:text-[var(--accent)]">
-        {selected.length ? "Change other venues" : "Add another venue"}
+        {manager ? "Change venues" : selected.length ? "Change other venues" : "Add another venue"}
       </summary>
       <form action={formAction} className="mt-2 flex flex-col gap-1.5 rounded-md border border-zinc-200 bg-white p-2.5">
         <input type="hidden" name="id" value={id} />
-        <span className="text-zinc-500">Can also switch to:</span>
+        <span className="text-zinc-500">{manager ? "Looks after:" : "Can also switch to:"}</span>
         {others.map((v) => (
           <label key={v.id} className="flex items-center gap-2 text-sm text-zinc-700">
             <input type="checkbox" name="extraVenueId" value={v.id} defaultChecked={selected.includes(v.id)} className="h-4 w-4 rounded border-zinc-300" />

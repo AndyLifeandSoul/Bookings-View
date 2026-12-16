@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
 import { LEDGER_SCREEN_LIMIT, heldForUpcoming, loadLedger, totals, type LedgerDateBy, type LedgerStatus, type LedgerStatusFilter } from "@/lib/reports/payments-ledger";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ReportTabs } from "../report-tabs";
 import { RangeForm } from "./range-form";
+import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +97,7 @@ export default async function PaymentsLedgerPage({
   searchParams: Promise<{ venueId?: string; period?: string; from?: string; to?: string; by?: string; status?: string }>;
 }) {
   const sp = await searchParams;
-  const venues = await listActiveVenues();
+  const { scope, venues } = await requireAdminScope();
   const venueId = venues.some((v) => v.id === sp.venueId) ? sp.venueId : undefined;
   const today = ukToday();
   const custom = sp.period === "custom" && DATE.test(sp.from ?? "") && DATE.test(sp.to ?? "");
@@ -107,7 +107,7 @@ export default async function PaymentsLedgerPage({
   const by: LedgerDateBy = sp.by === "booking" ? "booking" : "paid";
   const status: LedgerStatusFilter = STATUSES.some((s) => s.key === sp.status) ? (sp.status as LedgerStatusFilter) : "all";
 
-  const [rows, held] = await Promise.all([loadLedger({ venueId, from, to, by, status }), heldForUpcoming(venueId, today)]);
+  const [rows, held] = await Promise.all([loadLedger({ scope, venueId, from, to, by, status }), heldForUpcoming(scope, venueId, today)]);
   const t = totals(rows);
   const shown = rows.slice(0, LEDGER_SCREEN_LIMIT);
 

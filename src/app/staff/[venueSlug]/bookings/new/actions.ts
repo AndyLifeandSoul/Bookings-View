@@ -23,7 +23,7 @@ import { linkBookingToGuest } from "@/lib/customers/link";
 async function requireVenueAccess(venueId: string): Promise<{ ok: true } | { error: string }> {
   const session = await getCurrentStaffSession();
   if (!session) return { error: "Not signed in." };
-  if (session.role === "STAFF" && !(await canUseVenue(session, venueId))) {
+  if (!(await canUseVenue(session, venueId))) {
     return { error: "That venue isn't yours." };
   }
   return { ok: true };

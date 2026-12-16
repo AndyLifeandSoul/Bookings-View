@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { venueWhere, type VenueScope } from "@/lib/staff/venue-access";
 
 export interface CoversByType {
   bookingTypeName: string;
@@ -46,7 +47,8 @@ function startOfIsoWeek(d: Date): Date {
  * only (ENQUIRY included) — consistent with getUpcomingBookingsForVenue's
  * status filter elsewhere in the app.
  */
-export async function getDashboardStats(): Promise<DashboardStats> {
+/** `scope`: the venues the signed-in login can use (null for every venue). */
+export async function getDashboardStats(scope: VenueScope): Promise<DashboardStats> {
   const today = utcDateOnly(new Date());
   const weekStart = startOfIsoWeek(today);
   const weekEnd = new Date(weekStart);
@@ -54,11 +56,11 @@ export async function getDashboardStats(): Promise<DashboardStats> {
 
   const [todayRows, weekRows] = await Promise.all([
     prisma.booking.findMany({
-      where: { date: today, status: { not: "CANCELLED" } },
+      where: { ...venueWhere(scope), date: today, status: { not: "CANCELLED" } },
       select: { partySize: true },
     }),
     prisma.booking.findMany({
-      where: { date: { gte: weekStart, lt: weekEnd }, status: { not: "CANCELLED" } },
+      where: { ...venueWhere(scope), date: { gte: weekStart, lt: weekEnd }, status: { not: "CANCELLED" } },
       select: { partySize: true, bookingType: { select: { name: true } }, venue: { select: { name: true } } },
     }),
   ]);

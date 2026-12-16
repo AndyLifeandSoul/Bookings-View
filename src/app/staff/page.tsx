@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentStaffSession } from "@/lib/auth/session";
-import { listActiveVenues } from "@/lib/venues/list-active-venues";
+import { activeVenuesFor } from "@/lib/staff/venue-access";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +18,13 @@ export default async function StaffRootPage() {
     redirect(`/staff/${session.venueSlug}/diary`);
   }
 
-  const venues = await listActiveVenues();
+  const venues = await activeVenuesFor(session);
   if (venues.length === 0) {
-    return <div className="px-4 py-8 text-zinc-600 sm:px-8">No venues exist yet.</div>;
+    return (
+      <div className="px-4 py-8 text-zinc-600 sm:px-8">
+        {session.role === "OWNER" ? "No venues exist yet." : "You haven't been given any venues yet. Ask an owner to add you to one."}
+      </div>
+    );
   }
   redirect(`/staff/${venues[0].slug}/diary`);
 }

@@ -5,12 +5,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
+import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 /** venueId comes from a hidden form field (set from the page's route param), admin sessions are venue-independent, see requireAdminVenue(). */
 async function resolveVenue(formData: FormData): Promise<{ id: string; slug: string } | { error: string }> {
   const venueId = String(formData.get("venueId") ?? "").trim();
   if (!venueId) return { error: "Missing venue." };
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return { error: "Unknown venue." };
   return venue;
 }
@@ -377,7 +378,7 @@ export interface TableRowInput {
  */
 export async function saveTables(venueId: string, rows: TableRowInput[]): Promise<ActionResult> {
   await requireAdminSession();
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return { error: "Unknown venue." };
 
   // Basic validation up front, so nothing is written if any row is invalid.
@@ -423,7 +424,7 @@ export async function saveTables(venueId: string, rows: TableRowInput[]): Promis
  */
 export async function reorderAreas(venueId: string, orderedIds: string[]): Promise<void> {
   await requireAdminSession();
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return;
 
   const owned = await prisma.area.findMany({ where: { venueId: venue.id }, select: { id: true } });
@@ -446,7 +447,7 @@ export async function reorderAreas(venueId: string, orderedIds: string[]): Promi
  */
 export async function removeTable(venueId: string, id: string): Promise<ActionResult> {
   await requireAdminSession();
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true, slug: true } });
+  const venue = await adminVenueById(venueId);
   if (!venue) return { error: "Unknown venue." };
 
   const table = await prisma.table.findFirst({ where: { id, venueId: venue.id }, select: { label: true } });
