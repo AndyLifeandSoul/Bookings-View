@@ -1,35 +1,58 @@
-import { prisma } from "@/lib/db/client";
-import { replyAddressFor, sesConfigured } from "./ses";
+import { prisma } from "../db/client";
+import { sesConfigured } from "./ses";
+import { customerReplyAddress, ensureReplyTokens, venueReplyAddress } from "./reply-tokens";
 
 /**
- * Which email account a venue's email goes out through.
+ * Which way an email goes out.
  *
- * - "own": the Microsoft 365 set up in this app's settings, which is Life &
- *   Soul's. Only ever for Life & Soul's venues (and BookMeIn's own alerts).
- * - "ses": BookMeIn's own email (Amazon SES) for every other company, from
- *   bookings@bookmein.now under the venue's name, with replies routed back
- *   through BookMeIn when the email is about a booking (see ses.ts).
- * - "none": nothing set up for this venue yet, so nothing is sent.
+ * - "ses": BookMeIn's own email (Amazon SES), from bookings@bookmein.now
+ *   under the venue's name. The default for every company. Guest emails
+ *   about a booking carry Reply-To c-<token> and venue alerts about a
+ *   booking carry Reply-To v-<token>, so replies are relayed (and logged on
+ *   the booking) without either side seeing the other's address.
+ * - "own": the company's own Microsoft 365, sending as the venue's mailbox.
+ *   Only when the company is switched to it (Company.ownMicrosoft365, set
+ *   from /hq), which is how a company is moved back off SES.
+ * - "none": nothing set up, so nothing is sent.
  *
  * The same file lives in both repos (lifeandsoul-bookings and
  * Bookings-View); keep them identical.
  */
-export type MailRoute = { kind: "own" } | { kind: "ses"; fromName: string; replyTo: string | null } | { kind: "none" };
+export type MailRoute =
+  | { kind: "own" }
+  | { kind: "ses"; fromName: string; replyTo: string | null; bookingId: string | null }
+  | { kind: "none" };
 
-const OWN_MAIL_COMPANY_ID = process.env.GRAPH_COMPANY_ID || "co_lifeandsoul";
-
-export async function mailRoute(mailbox: string, bookingId?: string): Promise<MailRoute> {
-  const venueSelect = { companyId: true, name: true, email: true } as const;
-  const venue = bookingId
-    ? (await prisma.booking.findUnique({ where: { id: bookingId }, select: { venue: { select: venueSelect } } }))?.venue
-    : mailbox.trim()
-      ? await prisma.venue.findFirst({ where: { email: { equals: mailbox.trim(), mode: "insensitive" } }, select: venueSelect })
+export async function mailRoute(params: {
+  mailbox: string;
+  /** A guest email about this booking: Reply-To is the guest's relay address. */
+  bookingId?: string;
+  /** A venue alert about this booking: Reply-To is the venue's relay address. */
+  venueAlertFor?: string;
+}): Promise<MailRoute> {
+  const mailbox = params.mailbox.trim();
+  const aboutBooking = params.bookingId || params.venueAlertFor || null;
+  const venueSelect = { name: true, email: true, company: { select: { ownMicrosoft365: true } } } as const;
+  const venue = aboutBooking
+    ? (await prisma.booking.findUnique({ where: { id: aboutBooking }, select: { venue: { select: venueSelect } } }))?.venue
+    : mailbox
+      ? await prisma.venue.findFirst({ where: { email: { equals: mailbox, mode: "insensitive" } }, select: venueSelect })
       : null;
 
-  // Not a venue's mailbox at all: BookMeIn's own alert address, which lives
-  // on the Microsoft 365 as before.
-  if (!venue) return mailbox.trim() ? { kind: "own" } : { kind: "none" };
-  if (venue.companyId === OWN_MAIL_COMPANY_ID) return venue.email || mailbox.trim() ? { kind: "own" } : { kind: "none" };
-  if (!sesConfigured()) return { kind: "none" };
-  return { kind: "ses", fromName: venue.name, replyTo: (bookingId && replyAddressFor(bookingId)) || venue.email || null };
+  // Not about a venue at all: BookMeIn's own mail (sign-in emails, alerts).
+  if (!venue) {
+    if (sesConfigured()) return { kind: "ses", fromName: "Book Me In", replyTo: null, bookingId: null };
+    return mailbox ? { kind: "own" } : { kind: "none" };
+  }
+
+  if (venue.company.ownMicrosoft365 || !sesConfigured()) {
+    return venue.company.ownMicrosoft365 && (venue.email || mailbox) ? { kind: "own" } : { kind: "none" };
+  }
+
+  let replyTo: string | null = venue.email || null;
+  if (aboutBooking) {
+    const tokens = await ensureReplyTokens(aboutBooking);
+    if (tokens) replyTo = params.venueAlertFor ? venueReplyAddress(tokens.venue) : customerReplyAddress(tokens.customer);
+  }
+  return { kind: "ses", fromName: venue.name, replyTo, bookingId: aboutBooking };
 }

@@ -38,6 +38,11 @@ model Company {
   name      String
   slug      String   @unique
   active    Boolean  @default(true)
+  /// True = this company's venue emails go out through its own Microsoft 365
+  /// (the GRAPH_* settings; only Life & Soul has one). False = BookMeIn's own
+  /// email (Amazon SES) with replies relayed through reply.bookmein.now. Kept
+  /// as a switch so a company can be moved back from /hq without a deploy.
+  ownMicrosoft365 Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1001,6 +1006,13 @@ model Booking {
   /// link (see /manage-booking/[token]). Null for bookings made before this
   /// existed; generated crypto-random for every new booking.
   manageToken String? @unique
+
+  /// Random tokens for this booking's relay addresses on the reply domain
+  /// (see lib/email/reply-tokens.ts): mail to c-<customerReplyToken> is from
+  /// the guest and goes to the venue; mail to v-<venueReplyToken> is from
+  /// the venue and goes to the guest. Made the first time either is needed.
+  customerReplyToken String? @unique
+  venueReplyToken    String? @unique
 
   customerName  String
   /// Nullable, the customer widget still always requires it (validated at
@@ -2202,6 +2214,20 @@ model StaffPasswordReset {
 
   @@index([staffUserId])
   @@index([companyId])
+}
+
+/// Addresses BookMeIn has stopped emailing because they hard-bounced or the
+/// person marked our email as spam (from SES events, see
+/// api/webhooks/email-events). Shared by every company: a dead address is
+/// dead for all of them, and complaints count against bookmein.now as a whole.
+model EmailSuppression {
+  id        String   @id @default(cuid())
+  /// Lower-cased.
+  email     String   @unique
+  /// "bounce" or "complaint".
+  reason    String
+  detail    String?
+  createdAt DateTime @default(now())
 }
 
 /// Rate limit counters, shared by every instance of both apps and kept

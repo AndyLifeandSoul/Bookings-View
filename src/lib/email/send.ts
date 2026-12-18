@@ -3,6 +3,7 @@ import { sendMailAs as sendMailViaGraph } from "./graph-client";
 import { isMailboxCredentialsConfigured } from "./credentials";
 import { mailRoute } from "./route";
 import { sendViaSes } from "./ses";
+import { isSuppressed } from "./suppression";
 
 /**
  * The one entry point for sending a venue email from this app (staff
@@ -26,6 +27,11 @@ export interface SendVenueMailParams {
    * their reply in the booking's Messages tab (see ses.ts).
    */
   bookingId?: string;
+  /**
+   * A venue alert about this booking. On BookMeIn's own email its Reply-To
+   * is the booking's venue relay address, so replying reaches the guest.
+   */
+  venueAlertFor?: string;
 }
 
 export interface SendVenueMailResult {
@@ -33,14 +39,27 @@ export interface SendVenueMailResult {
   error?: string;
 }
 
+/** The error when the address is on the do-not-email list. */
+export const SUPPRESSED = "This address bounced or reported our email as spam, so we no longer email it.";
+
 export async function sendVenueMail(params: SendVenueMailParams): Promise<SendVenueMailResult> {
-  // Life & Soul's venues go through its own Microsoft 365 below; every other
-  // company through BookMeIn's own email (SES); a venue with nothing set up
-  // sends nothing.
-  const route = await mailRoute(params.mailbox, params.bookingId);
+  // Never email an address that hard-bounced or complained (see suppression.ts).
+  if (await isSuppressed(params.to)) return { ok: false, error: SUPPRESSED };
+  // BookMeIn's own email (SES) for every company, unless the company is
+  // switched to its own Microsoft 365 (see route.ts); a venue with nothing
+  // set up sends nothing.
+  const route = await mailRoute({ mailbox: params.mailbox, bookingId: params.bookingId, venueAlertFor: params.venueAlertFor });
   if (route.kind === "none") return { ok: false, error: "Email isn't configured yet." };
   if (route.kind === "ses") {
-    return sendViaSes({ fromName: route.fromName, to: params.to, subject: params.subject, text: params.text, html: params.html, replyTo: route.replyTo });
+    return sendViaSes({
+      fromName: route.fromName,
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
+      replyTo: route.replyTo,
+      bookingId: route.bookingId,
+    });
   }
   // Prefer Graph whenever the app registration is configured. Microsoft is
   // disabling basic auth on these mailboxes (IMAP already, SMTP AUTH

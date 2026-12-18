@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { cleanInboundBody } from "@/lib/email/clean-inbound";
 import { isInboxConfigured, listRecentInbox } from "@/lib/email/inbox";
+import { replyDomain, sesFromAddress } from "@/lib/email/ses";
 
 /**
  * Polls every venue's real mailbox for new mail and turns each one into an
@@ -80,6 +81,13 @@ async function run(request: NextRequest) {
         // address is our own notification, not a customer reply. Never
         // ingest it as an inbound message.
         if (message.from && venue.email && message.from.toLowerCase() === venue.email.toLowerCase()) {
+          continue;
+        }
+        // On BookMeIn's own email, alerts come from bookings@bookmein.now and
+        // guests' emails are relayed from the reply domain; the relay has
+        // already logged those on the booking, so never ingest them twice.
+        const sender = message.from?.toLowerCase() ?? "";
+        if (sender === sesFromAddress().toLowerCase() || sender.endsWith(`@${replyDomain()}`)) {
           continue;
         }
 

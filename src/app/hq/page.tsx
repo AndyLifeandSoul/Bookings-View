@@ -5,7 +5,7 @@ import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
 import { Card } from "@/components/ui/card";
 import { HqForm } from "./hq-form";
-import { addOwner, createCompany, resetLoginPassword, turnOffLoginTwoStep } from "./actions";
+import { addOwner, createCompany, resetLoginPassword, setCompanyEmail, turnOffLoginTwoStep } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "BookMeIn HQ" };
@@ -21,6 +21,8 @@ const GUEST_SITE = (process.env.CUSTOMER_APP_URL || "https://bookmein.now").repl
  */
 export default async function HqPage() {
   const session = await requireHqSession();
+  // Only a company with its own Microsoft 365 set up can be moved onto it.
+  const graphConfigured = !!(process.env.GRAPH_TENANT_ID && process.env.GRAPH_CLIENT_ID && process.env.GRAPH_CLIENT_SECRET);
   const companies = await asSystem("hq", () =>
     prisma.company.findMany({
       orderBy: { createdAt: "asc" },
@@ -28,6 +30,7 @@ export default async function HqPage() {
         id: true,
         name: true,
         slug: true,
+        ownMicrosoft365: true,
         venues: { orderBy: { name: "asc" }, select: { id: true, name: true, slug: true, active: true, onlineBookingLive: true } },
         staffUsers: {
           orderBy: [{ role: "asc" }, { name: "asc" }],
@@ -78,6 +81,28 @@ export default async function HqPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Email</h3>
+              <p className="mt-1 text-sm text-zinc-800">
+                {c.ownMicrosoft365
+                  ? "Sent from each venue's own Microsoft 365 mailbox."
+                  : "Sent by Book Me In (bookings@bookmein.now), replies relayed to the venue's inbox."}
+              </p>
+              {(c.ownMicrosoft365 || graphConfigured) && (
+                <HqForm
+                  action={setCompanyEmail}
+                  hidden={{ companyId: c.id, ownMicrosoft365: c.ownMicrosoft365 ? "off" : "on" }}
+                  submit={c.ownMicrosoft365 ? "Switch to Book Me In email" : "Switch back to own Microsoft 365"}
+                  confirm={
+                    c.ownMicrosoft365
+                      ? `Send ${c.name}'s emails from bookings@bookmein.now from now on?`
+                      : `Send ${c.name}'s emails from its own Microsoft 365 mailboxes again? Replies to emails already sent still come through Book Me In.`
+                  }
+                  className="mt-2 flex flex-col gap-1"
+                />
               )}
             </div>
 

@@ -91,3 +91,23 @@ export async function turnOffLoginTwoStep(_prev: HqResult, formData: FormData): 
     return { done: "Two-step sign-in is off. They'll be asked to set it up again when they sign in." };
   });
 }
+
+/**
+ * Moves a company's email between Book Me In's own (Amazon SES, relayed
+ * replies) and its own Microsoft 365. Takes effect on the next email, no
+ * deploy. Replies to emails already sent through Book Me In keep being
+ * relayed either way.
+ */
+export async function setCompanyEmail(_prev: HqResult, formData: FormData): Promise<HqResult> {
+  await requireHqSession();
+  const companyId = String(formData.get("companyId") ?? "");
+  const own = formData.get("ownMicrosoft365") === "on";
+  return asSystem("hq", async () => {
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { name: true } });
+    if (!company) return { error: "That company no longer exists." };
+    await prisma.company.update({ where: { id: companyId }, data: { ownMicrosoft365: own } });
+    console.warn(`[hq] ${company.name} email switched to ${own ? "own Microsoft 365" : "Book Me In (SES)"}`);
+    revalidatePath("/hq");
+    return { done: own ? `${company.name} now sends from its own Microsoft 365.` : `${company.name} now sends through Book Me In.` };
+  });
+}
