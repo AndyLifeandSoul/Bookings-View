@@ -1120,9 +1120,16 @@ model Booking {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// The venue app member who made this booking in the venue's own app
+  /// (verified from the app's signed member pass, lib/bookings/app-link.ts).
+  /// Lets the app list the member's bookings and send reminders. Null for
+  /// every other booking.
+  appMemberRef String?
+
   @@index([venueId, date])
   @@index([companyId])
   @@index([customerId])
+  @@index([venueId, appMemberRef])
 }
 
 /// Join table so a booking can span multiple combined tables.
