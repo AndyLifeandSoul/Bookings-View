@@ -99,7 +99,8 @@ async function run(request: NextRequest) {
   }
 
   const venues = await prisma.venue.findMany({
-    where: { active: true, email: { not: null } },
+    // Life & Soul's Microsoft 365 only reads Life & Soul's venue mailboxes.
+    where: { companyId: process.env.GRAPH_COMPANY_ID || "co_lifeandsoul", active: true, email: { not: null } },
     select: { id: true, slug: true, email: true, lastInboxSyncAt: true },
   });
 

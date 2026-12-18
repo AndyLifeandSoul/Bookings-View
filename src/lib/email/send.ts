@@ -1,6 +1,7 @@
 import { sendMailViaSmtp } from "./smtp-client";
 import { sendMailAs as sendMailViaGraph } from "./graph-client";
 import { isMailboxCredentialsConfigured } from "./credentials";
+import { prisma } from "@/lib/db/client";
 
 /**
  * The one entry point for sending a venue email from this app (staff
@@ -25,7 +26,22 @@ export interface SendVenueMailResult {
   error?: string;
 }
 
+/**
+ * The Microsoft 365 set up in this app's settings is Life & Soul's. It only
+ * ever sends as a Life & Soul venue's mailbox, never another company's
+ * (multi-company: other companies get their own email set-up).
+ */
+const MAIL_COMPANY_ID = process.env.GRAPH_COMPANY_ID || "co_lifeandsoul";
+
+async function mailboxAllowed(mailbox: string): Promise<boolean> {
+  if (!mailbox.trim()) return false;
+  const venue = await prisma.venue.findFirst({ where: { email: { equals: mailbox.trim(), mode: "insensitive" } }, select: { companyId: true } });
+  return !venue || venue.companyId === MAIL_COMPANY_ID;
+}
+
 export async function sendVenueMail(params: SendVenueMailParams): Promise<SendVenueMailResult> {
+  // A venue with no mailbox, or another company's venue, sends nothing here.
+  if (!(await mailboxAllowed(params.mailbox))) return { ok: false, error: "Email isn't configured yet." };
   // Prefer Graph whenever the app registration is configured. Microsoft is
   // disabling basic auth on these mailboxes (IMAP already, SMTP AUTH
   // following), so Graph over modern OAuth is the transport that keeps
