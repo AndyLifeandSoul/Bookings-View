@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
-import type { StaffSessionClaims } from "@/lib/auth/session";
+import type { LiveSession } from "@/lib/auth/session";
 import { canUseVenue } from "@/lib/staff/venue-access";
 
 export interface StaffVenue {
@@ -32,7 +32,7 @@ export interface StaffVenue {
  */
 export async function requireStaffVenue(
   venueSlug: string,
-): Promise<{ session: StaffSessionClaims; venue: StaffVenue }> {
+): Promise<{ session: LiveSession; venue: StaffVenue }> {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login");
   if (session.needsTwoStep) redirect("/account/security?required=1");
@@ -42,11 +42,12 @@ export async function requireStaffVenue(
     select: { id: true, slug: true, name: true, active: true, timezone: true },
   });
 
-  // Owners can use every venue. A manager only the venues an owner has
-  // given them, and a STAFF login its own venue plus any extra ones (see
-  // lib/staff/venue-access.ts). Anything else goes back to a venue they can
-  // use: their own, or the first one they've been given.
-  if (session.role !== "OWNER" && session.venueSlug !== venueSlug && !(venue && (await canUseVenue(session, venue.id)))) {
+  // Owners can use every venue of their own company, a manager only the
+  // venues an owner has given them, and a STAFF login its own venue plus
+  // any extra ones (see lib/staff/venue-access.ts). Never another company's.
+  // Anything else goes back to a venue they can use: their own, or the
+  // first one they've been given.
+  if (!(venue && (await canUseVenue(session, venue.id)))) {
     redirect(session.venueSlug ? `/staff/${session.venueSlug}` : "/staff");
   }
   if (!venue || !venue.active) notFound();

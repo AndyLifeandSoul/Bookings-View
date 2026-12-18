@@ -304,11 +304,11 @@ export async function updateCustomerNotes(formData: FormData): Promise<ActionRes
 
   const booking = await prisma.booking.findFirst({
     where: { id, venueId },
-    select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true },
+    select: { companyId: true, customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true },
   });
   if (!booking) return { error: "Booking not found for this venue." };
 
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId, booking.companyId);
   if (!identity) return { error: "This booking has no email or phone, so there's no customer to attach a note to." };
 
   const notes = String(formData.get("staffNotes") ?? "");
@@ -325,9 +325,9 @@ export async function updateGuestProfile(formData: FormData): Promise<ActionResu
   const venueSlug = String(formData.get("venueSlug") ?? "");
   const access = await requireVenueAccess(venueId, formData);
   if ("error" in access) return access;
-  const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
+  const booking = await prisma.booking.findFirst({ where: { id, venueId }, select: { companyId: true, customerName: true, customerEmail: true, customerPhone: true, customerId: true, date: true } });
   if (!booking) return { error: "Booking not found for this venue." };
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId, booking.companyId);
   if (!identity) return { error: "This booking has no email or phone, so there's no guest record to save to." };
   await setCustomerProfile({
     identity,

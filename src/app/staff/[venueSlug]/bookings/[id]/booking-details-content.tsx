@@ -69,7 +69,7 @@ export async function BookingDetailsBody({
   /** "page": the original full-page back link. "modal": a close button instead, used by the intercepted booking overlay - see @modal/(.)bookings/[id]/page.tsx. */
   mode?: "page" | "modal";
 }) {
-  const { venue } = await requireStaffVenue(venueSlug);
+  const { venue, session } = await requireStaffVenue(venueSlug);
 
   const [booking, tablesRaw, areas, menus, categories, payments, paymentAccount] = await Promise.all([
     prisma.booking.findFirst({
@@ -141,7 +141,7 @@ export async function BookingDetailsBody({
   // Persistent staff notes about this customer (Customer.staffNotes), keyed
   // on the booking's email/phone identity - shown and edited below when the
   // booking has an identity to hang them on. See customer-record.ts.
-  const customerIdentityKey = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
+  const customerIdentityKey = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId, booking.companyId);
   const [guestProfile, guestVisits] = customerIdentityKey
     ? await Promise.all([getCustomerProfile(customerIdentityKey), guestHistory(customerIdentityKey)])
     : [null, []];
@@ -188,7 +188,7 @@ export async function BookingDetailsBody({
   const tables = naturalSortTables(tablesRaw);
   const team =
     booking.status === "ENQUIRY"
-      ? await prisma.staffUser.findMany({ where: { active: true, OR: [{ venueId: venue.id }, { venueId: null }] }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+      ? await prisma.staffUser.findMany({ where: { active: true, companyId: session.companyId, OR: [{ venueId: venue.id }, { venueId: null }] }, orderBy: { name: "asc" }, select: { id: true, name: true } })
       : [];
   const refundable = payments.reduce((sum, p) => sum + (p.status === "CAPTURED" ? p.amountInPence - p.refundedAmountInPence : 0), 0);
 

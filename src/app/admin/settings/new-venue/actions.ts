@@ -34,9 +34,11 @@ export async function createVenue(formData: FormData): Promise<ActionResult> {
   const legalEntityName = String(formData.get("legalEntityName") ?? "").trim().slice(0, 120) || null;
 
   const code = accountCodeFor(slug);
-  const account = await prisma.paymentAccount.upsert({ where: { code }, update: {}, create: { code, name } });
+  const account = await prisma.paymentAccount.upsert({ where: { code }, update: {}, create: { code, name, companyId: session.companyId } });
   await prisma.venue.create({
     data: {
+      // The new venue belongs to the owner's own company.
+      companyId: session.companyId,
       name,
       slug,
       address: String(formData.get("address") ?? "").trim() || null,

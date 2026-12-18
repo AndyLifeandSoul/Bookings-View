@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getCurrentStaffSession, type StaffSessionClaims } from "@/lib/auth/session";
+import { getCurrentStaffSession, type LiveSession } from "@/lib/auth/session";
 
 /**
  * Every admin server action calls this itself rather than trusting that a
@@ -11,7 +11,7 @@ import { getCurrentStaffSession, type StaffSessionClaims } from "@/lib/auth/sess
  * requireAdminScope for cross-venue pages (see require-admin-venue.ts).
  * Owners can use every venue, a manager only the venues they've been given.
  */
-export async function requireAdminSession(): Promise<StaffSessionClaims> {
+export async function requireAdminSession(): Promise<LiveSession> {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login");
   if (session.role === "STAFF") redirect("/staff");

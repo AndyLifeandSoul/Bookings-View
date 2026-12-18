@@ -24,10 +24,11 @@ export default async function StaffAccountsPage() {
 
   const [staffUsers, venues] = await Promise.all([
     prisma.staffUser.findMany({
+      where: { companyId: session.companyId },
       orderBy: [{ role: "asc" }, { name: "asc" }],
       include: { venue: { select: { name: true } }, extraVenues: { select: { venueId: true, venue: { select: { name: true } } } } },
     }),
-    listActiveVenues(),
+    listActiveVenues(session.companyId),
   ]);
   const now = new Date();
 

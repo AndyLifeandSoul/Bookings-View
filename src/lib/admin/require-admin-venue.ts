@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "./require-admin-session";
 import { activeVenuesFor, canUseVenue, staffVenueIds, type VenueScope } from "@/lib/staff/venue-access";
 import type { VenueOption } from "@/lib/venues/list-active-venues";
-import type { StaffSessionClaims } from "@/lib/auth/session";
+import type { LiveSession } from "@/lib/auth/session";
 
 export interface AdminVenue {
   id: string;
@@ -22,7 +22,7 @@ export interface AdminVenue {
  */
 export async function requireAdminVenue(
   venueSlug: string,
-): Promise<{ session: StaffSessionClaims; venue: AdminVenue }> {
+): Promise<{ session: LiveSession; venue: AdminVenue }> {
   const session = await requireAdminSession();
   const venue = await prisma.venue.findUnique({
     where: { slug: venueSlug },
@@ -52,7 +52,7 @@ export async function adminVenueById(venueId: string): Promise<{ id: string; slu
  * (owners). Pass `scope` to the data helpers, which only return rows from
  * those venues.
  */
-export async function requireAdminScope(): Promise<{ session: StaffSessionClaims; scope: VenueScope; venues: VenueOption[] }> {
+export async function requireAdminScope(): Promise<{ session: LiveSession; scope: VenueScope; venues: VenueOption[] }> {
   const session = await requireAdminSession();
   const [scope, venues] = await Promise.all([staffVenueIds(session), activeVenuesFor(session)]);
   return { session, scope, venues };

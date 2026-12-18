@@ -35,6 +35,7 @@ export default async function BookingSheetPage({ params }: { params: Promise<{ v
       customerEmail: true,
       customerPhone: true,
       customerId: true,
+      companyId: true,
       date: true,
       startTime: true,
       endTime: true,

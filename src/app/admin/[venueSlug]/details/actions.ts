@@ -132,7 +132,7 @@ export async function updateVenueDetails(formData: FormData): Promise<ActionResu
   let ownerData: { legalEntityName?: string | null; paymentAccountId?: string | null } = {};
   if (session.role === "OWNER" && formData.has("paymentAccountId")) {
     const accountId = String(formData.get("paymentAccountId") ?? "") || null;
-    if (accountId && !(await prisma.paymentAccount.findUnique({ where: { id: accountId }, select: { id: true } }))) {
+    if (accountId && !(await prisma.paymentAccount.findFirst({ where: { id: accountId, companyId: session.companyId }, select: { id: true } }))) {
       return { error: "That Dojo account no longer exists." };
     }
     ownerData = { paymentAccountId: accountId, legalEntityName: String(formData.get("legalEntityName") ?? "").trim().slice(0, 120) || null };

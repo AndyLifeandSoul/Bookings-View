@@ -103,7 +103,7 @@ export default async function VenueDetailsPage({ params }: { params: Promise<{ v
   const logoSrc = venue.logoImageType ? `/api/venue-logo/${venue.slug}?v=${v}` : venue.logoUrl;
   const headerSrc = venue.headerImageType ? `/api/venue-header/${venue.slug}?v=${v}` : null;
   const bookingPage = `${getCustomerAppUrl()}/book/${venue.slug}`;
-  const accounts = isOwner ? await prisma.paymentAccount.findMany({ orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }) : [];
+  const accounts = isOwner ? await prisma.paymentAccount.findMany({ where: { companyId: session.companyId }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } }) : [];
 
   return (
     <div className="flex flex-col gap-4">

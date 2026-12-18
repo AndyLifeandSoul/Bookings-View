@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { secretOk } from "@/lib/secret-check";
 import { prisma } from "@/lib/db/client";
+import { asSystem } from "@/lib/db/company-context";
 import { isInboxConfigured, listRecentInbox } from "@/lib/email/inbox";
 
 /**
@@ -74,7 +75,16 @@ function yesterdayUtc(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1));
 }
 
-export async function POST(request: NextRequest) {
+/**
+ * Runs across every company on purpose ("as system"): it reads each venue's
+ * own mailbox and files replies against that venue's bookings. Multi-company:
+ * moves to one run per company when the database keeps companies apart.
+ */
+export function POST(request: NextRequest) {
+  return asSystem("cron:poll-inbox", () => run(request));
+}
+
+async function run(request: NextRequest) {
   const expected = process.env.CRON_SECRET;
   if (!expected) {
     return NextResponse.json({ error: "CRON_SECRET isn't set, refusing to run an unauthenticated poll." }, { status: 503 });

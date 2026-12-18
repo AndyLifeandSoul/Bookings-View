@@ -60,7 +60,7 @@ export async function createStaffUser(formData: FormData): Promise<CreateStaffRe
     return { error: `${role} accounts don't have a home venue. Clear the venue, or pick STAFF instead.` };
   }
   if (venueId) {
-    const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { id: true } });
+    const venue = await prisma.venue.findFirst({ where: { id: venueId, companyId: access.session.companyId }, select: { id: true } });
     if (!venue) return { error: "Unknown venue." };
   }
   // A manager only sees the venues ticked here (owners see every venue).
@@ -68,7 +68,7 @@ export async function createStaffUser(formData: FormData): Promise<CreateStaffRe
     role === "MANAGER"
       ? (
           await prisma.venue.findMany({
-            where: { id: { in: formData.getAll("managerVenueId").map(String).filter(Boolean) } },
+            where: { id: { in: formData.getAll("managerVenueId").map(String).filter(Boolean) }, companyId: access.session.companyId },
             select: { id: true },
           })
         ).map((v) => v.id)
@@ -83,6 +83,8 @@ export async function createStaffUser(formData: FormData): Promise<CreateStaffRe
 
   await prisma.staffUser.create({
     data: {
+      // The new login belongs to the owner's own company.
+      companyId: access.session.companyId,
       name,
       email,
       role,
@@ -100,7 +102,7 @@ export async function toggleStaffActive(formData: FormData): Promise<ActionResul
   if ("error" in access) return access;
 
   const id = String(formData.get("id") ?? "");
-  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, active: true } });
+  const staffUser = await prisma.staffUser.findFirst({ where: { id, companyId: access.session.companyId }, select: { id: true, active: true } });
   if (!staffUser) return { error: "Account not found." };
 
   await prisma.staffUser.update({ where: { id }, data: { active: !staffUser.active } });
@@ -112,7 +114,7 @@ export async function resetStaffPassword(formData: FormData): Promise<CreateStaf
   if ("error" in access) return access;
 
   const id = String(formData.get("id") ?? "");
-  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, email: true } });
+  const staffUser = await prisma.staffUser.findFirst({ where: { id, companyId: access.session.companyId }, select: { id: true, email: true } });
   if (!staffUser) return { error: "Account not found." };
 
   const plaintextPassword = generatePassword();
@@ -133,7 +135,7 @@ export async function turnOffStaffTwoStep(formData: FormData): Promise<ActionRes
   const access = await requireOwnerSession();
   if ("error" in access) return access;
   const id = String(formData.get("id") ?? "");
-  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true } });
+  const staffUser = await prisma.staffUser.findFirst({ where: { id, companyId: access.session.companyId }, select: { id: true } });
   if (!staffUser) return { error: "Account not found." };
   await prisma.staffUser.update({
     where: { id },
@@ -147,7 +149,7 @@ export async function unlockStaff(formData: FormData): Promise<ActionResult> {
   const access = await requireOwnerSession();
   if ("error" in access) return access;
   const id = String(formData.get("id") ?? "");
-  const staffUser = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, email: true } });
+  const staffUser = await prisma.staffUser.findFirst({ where: { id, companyId: access.session.companyId }, select: { id: true, email: true } });
   if (staffUser) await clearFailures(staffUser);
   revalidatePath("/admin/staff");
 }
@@ -162,11 +164,11 @@ export async function setStaffExtraVenues(formData: FormData): Promise<ActionRes
   const session = await requireAdminSession();
   if (session.role !== "OWNER") return { error: "Only owners can change staff access." };
   const id = String(formData.get("id") ?? "");
-  const user = await prisma.staffUser.findUnique({ where: { id }, select: { id: true, role: true, venueId: true } });
+  const user = await prisma.staffUser.findFirst({ where: { id, companyId: session.companyId }, select: { id: true, role: true, venueId: true } });
   if (!user) return { error: "That account no longer exists." };
   if (user.role === "OWNER") return { error: "Owners already see every venue." };
   const wanted = formData.getAll("extraVenueId").map(String).filter((v) => v && v !== user.venueId);
-  const valid = wanted.length ? await prisma.venue.findMany({ where: { id: { in: wanted } }, select: { id: true } }) : [];
+  const valid = wanted.length ? await prisma.venue.findMany({ where: { id: { in: wanted }, companyId: session.companyId }, select: { id: true } }) : [];
   if (user.role === "MANAGER" && valid.length === 0) return { error: "A manager needs at least one venue." };
   await prisma.$transaction([
     prisma.staffUserVenue.deleteMany({ where: { staffUserId: id } }),

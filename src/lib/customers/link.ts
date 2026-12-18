@@ -92,10 +92,10 @@ async function linkOnce(bookingId: string): Promise<string | null> {
       const isNewest = newer === 0;
       const upd = guestUpdate(record, details, result, isNewest);
 
-      // Email is unique across all guest records, so if the new one already
+      // Email is unique among a company's guest records, so if the new one already
       // belongs to someone else, keep the old one rather than fail.
       if (upd.email) {
-        const taken = await prisma.customer.findFirst({ where: { email: upd.email, NOT: { id: record.id } }, select: { id: true } });
+        const taken = await prisma.customer.findFirst({ where: { companyId: booking.companyId, email: upd.email, NOT: { id: record.id } }, select: { id: true } });
         if (taken) delete upd.email;
       }
 
@@ -121,7 +121,7 @@ async function linkOnce(bookingId: string): Promise<string | null> {
     // A new guest. If their email is already on another guest's record (a
     // partner booking from a shared inbox, say), this record goes without
     // it; the booking itself still has it.
-    const emailTaken = email ? await prisma.customer.findFirst({ where: { email }, select: { id: true } }) : null;
+    const emailTaken = email ? await prisma.customer.findFirst({ where: { companyId: booking.companyId, email }, select: { id: true } }) : null;
     const created = await prisma.customer.create({
       data: {
         companyId: booking.companyId,

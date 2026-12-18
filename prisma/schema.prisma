@@ -1810,9 +1810,9 @@ model Customer {
   companyId String  @default("co_lifeandsoul")
   company   Company @relation(fields: [companyId], references: [id])
 
-  /// Lowercased. The dedup key when present - unique, since it's looked
-  /// up directly (findUnique) by the reconciliation job.
-  email String? @unique
+  /// Lowercased. Unique within a company (the same email can be a guest of
+  /// two companies), see @@unique below.
+  email String?
   /// Whitespace stripped. The dedup key only when email is absent -
   /// deliberately NOT @unique: two different customers (different
   /// emails) can share a landline, and email already wins as the primary
@@ -1853,6 +1853,8 @@ model Customer {
 
   bookings Booking[]
 
+  /// The same email can be a guest of two companies, one record in each.
+  @@unique([companyId, email])
   @@index([phone])
   @@index([companyId, phoneKey])
   /// Fast "starts with" search on name and email as staff type into the

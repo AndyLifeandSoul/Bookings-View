@@ -7,14 +7,14 @@ export interface VenueOption {
 }
 
 /**
- * Every active venue, alphabetical by name. Used for the /admin venue
+ * Every active venue of one company, alphabetical by name. Used for the /admin venue
  * switcher and to pick a default venue when an admin session (which is
  * venue-independent — see StaffUser.venueId) lands on bare /admin with no
  * venue specified yet.
  */
-export async function listActiveVenues(): Promise<VenueOption[]> {
+export async function listActiveVenues(companyId: string): Promise<VenueOption[]> {
   return prisma.venue.findMany({
-    where: { active: true },
+    where: { companyId, active: true },
     orderBy: { name: "asc" },
     select: { id: true, slug: true, name: true },
   });

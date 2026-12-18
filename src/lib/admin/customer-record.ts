@@ -16,6 +16,8 @@ import { phoneKey } from "@/lib/customers/match";
 export interface CustomerIdentity {
   /** The guest record the booking is linked to (see lib/customers/link.ts), when it is. */
   customerId: string | null;
+  /** The company the booking belongs to. Guest records never cross companies. */
+  companyId: string;
   /** Lowercased, or null. */
   email: string | null;
   /** Whitespace stripped, or null. */
@@ -28,11 +30,11 @@ export interface CustomerIdentity {
  * (an "unmergeable singleton" - see get-customers.ts - which can't own a
  * Customer row, and so can't own staff notes either).
  */
-export function customerIdentity(email: string | null, phone: string | null, customerId: string | null = null): CustomerIdentity | null {
+export function customerIdentity(email: string | null, phone: string | null, customerId: string | null, companyId: string): CustomerIdentity | null {
   const normEmail = email ? email.trim().toLowerCase() : null;
   const normPhone = phone ? phone.replace(/\s+/g, "") : null;
   if (!normEmail && !normPhone && !customerId) return null;
-  return { customerId, email: normEmail, phone: normEmail ? null : normPhone };
+  return { customerId, companyId, email: normEmail, phone: normEmail ? null : normPhone };
 }
 
 /**
@@ -42,14 +44,14 @@ export function customerIdentity(email: string | null, phone: string | null, cus
  */
 async function findCustomerRow(identity: CustomerIdentity) {
   if (identity.customerId) {
-    const row = await prisma.customer.findUnique({ where: { id: identity.customerId } });
+    const row = await prisma.customer.findFirst({ where: { id: identity.customerId, companyId: identity.companyId } });
     if (row) return row;
   }
   if (identity.email) {
-    return prisma.customer.findUnique({ where: { email: identity.email } });
+    return prisma.customer.findUnique({ where: { companyId_email: { companyId: identity.companyId, email: identity.email } } });
   }
   if (!identity.phone) return null;
-  return prisma.customer.findFirst({ where: { email: null, phone: identity.phone } });
+  return prisma.customer.findFirst({ where: { companyId: identity.companyId, email: null, phone: identity.phone } });
 }
 
 /**
@@ -99,6 +101,7 @@ export async function setStaffNotes(params: {
 
   await prisma.customer.create({
     data: {
+      companyId: identity.companyId,
       email: identity.email,
       phone: identity.phone,
       phoneKey: phoneKey(identity.phone),
@@ -141,12 +144,12 @@ export async function eraseCustomerData(identity: CustomerIdentity): Promise<{ b
   };
 
   const linked = identity.customerId
-    ? (await prisma.booking.findMany({ where: { customerId: identity.customerId }, select: { id: true } })).map((r) => r.id)
+    ? (await prisma.booking.findMany({ where: { companyId: identity.companyId, customerId: identity.customerId }, select: { id: true } })).map((r) => r.id)
     : [];
   // A linked guest's other bookings are found by the link; email/phone only
   // picks up bookings not linked to anyone yet, so a partner sharing the
   // same inbox (linked to their own record) is never erased with them.
-  const unlinkedOnly = identity.customerId ? { customerId: null } : {};
+  const unlinkedOnly = { companyId: identity.companyId, ...(identity.customerId ? { customerId: null } : {}) };
   let bookingIds: string[];
   if (identity.email) {
     const rows = await prisma.booking.findMany({
@@ -173,10 +176,10 @@ export async function eraseCustomerData(identity: CustomerIdentity): Promise<{ b
   const [waitIds, guestIds] = identity.email
     ? [null, null]
     : [
-        (await prisma.waitlistEntry.findMany({ where: { phone: { not: null } }, select: { id: true, phone: true } })).filter((w) => samePhone(w.phone)).map((w) => w.id),
-        (await prisma.guestListEntry.findMany({ where: { phone: { not: null } }, select: { id: true, phone: true } })).filter((g) => samePhone(g.phone)).map((g) => g.id),
+        (await prisma.waitlistEntry.findMany({ where: { companyId: identity.companyId, phone: { not: null } }, select: { id: true, phone: true } })).filter((w) => samePhone(w.phone)).map((w) => w.id),
+        (await prisma.guestListEntry.findMany({ where: { companyId: identity.companyId, phone: { not: null } }, select: { id: true, phone: true } })).filter((g) => samePhone(g.phone)).map((g) => g.id),
       ];
-  const byEmail = identity.email ? { email: { equals: identity.email, mode: "insensitive" as const } } : null;
+  const byEmail = identity.email ? { companyId: identity.companyId, email: { equals: identity.email, mode: "insensitive" as const } } : null;
 
   const [updated] = await prisma.$transaction([
     prisma.booking.updateMany({ where: { id: { in: bookingIds } }, data: scrubData }),
@@ -187,6 +190,7 @@ export async function eraseCustomerData(identity: CustomerIdentity): Promise<{ b
     prisma.guestListEntry.deleteMany({ where: byEmail ?? { id: { in: guestIds! } } }),
     prisma.customer.deleteMany({
       where: {
+        companyId: identity.companyId,
         OR: [
           ...(identity.customerId
             ? [{ id: identity.customerId }]
@@ -236,7 +240,7 @@ export async function setCustomerProfile(params: {
     return;
   }
   await prisma.customer.create({
-    data: { email: params.identity.email, phone: params.identity.phone, phoneKey: phoneKey(params.identity.phone), name: params.name, lastBookingDate: params.seedBookingDate, ...data },
+    data: { companyId: params.identity.companyId, email: params.identity.email, phone: params.identity.phone, phoneKey: phoneKey(params.identity.phone), name: params.name, lastBookingDate: params.seedBookingDate, ...data },
   });
 }
 
@@ -268,13 +272,13 @@ export async function guestHistory(identity: CustomerIdentity): Promise<GuestVis
   const orderBy = [{ date: "desc" as const }, { startTime: "desc" as const }];
   // Bookings linked to the guest's record, plus any not linked yet that
   // match the old way (by email, else phone).
-  const linked = identity.customerId ? await prisma.booking.findMany({ where: { customerId: identity.customerId }, orderBy, select }) : [];
+  const linked = identity.customerId ? await prisma.booking.findMany({ where: { companyId: identity.companyId, customerId: identity.customerId }, orderBy, select }) : [];
   const legacy = identity.email
-    ? await prisma.booking.findMany({ where: { customerId: null, customerEmail: { equals: identity.email, mode: "insensitive" } }, orderBy, select })
+    ? await prisma.booking.findMany({ where: { companyId: identity.companyId, customerId: null, customerEmail: { equals: identity.email, mode: "insensitive" } }, orderBy, select })
     : identity.phone
       ? (
           await prisma.booking.findMany({
-            where: { customerId: null, customerEmail: null, customerPhone: { not: null } },
+            where: { companyId: identity.companyId, customerId: null, customerEmail: null, customerPhone: { not: null } },
             orderBy,
             select,
           })

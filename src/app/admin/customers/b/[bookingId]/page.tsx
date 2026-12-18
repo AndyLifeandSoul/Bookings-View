@@ -21,11 +21,11 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
   const { bookingId } = await params;
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
-    select: { id: true, venueId: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true, customerId: true },
+    select: { id: true, venueId: true, companyId: true, customerName: true, customerEmail: true, customerPhone: true, customerDateOfBirth: true, marketingOptIn: true, customerId: true },
   });
   // A manager can only open guests from bookings at their own venues.
   if (!booking || !(await canUseVenue(session, booking.venueId))) notFound();
-  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId);
+  const identity = customerIdentity(booking.customerEmail, booking.customerPhone, booking.customerId, booking.companyId);
   if (!identity) notFound();
   const [profile, visits] = await Promise.all([getCustomerProfile(identity), guestHistory(identity)]);
   const stats = guestStats(visits);

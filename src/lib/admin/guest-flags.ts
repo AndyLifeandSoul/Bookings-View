@@ -9,16 +9,19 @@ import { customerIdentity } from "./customer-record";
  * booking that isn't linked yet.
  */
 export async function guestFlagsFor(
-  bookings: { id: string; customerEmail: string | null; customerPhone: string | null; customerId?: string | null }[],
+  bookings: { id: string; companyId: string; customerEmail: string | null; customerPhone: string | null; customerId?: string | null }[],
 ): Promise<Map<string, { tags: string[]; allergies: string | null }>> {
-  const ids = bookings.map((b) => ({ id: b.id, identity: customerIdentity(b.customerEmail, b.customerPhone, b.customerId ?? null) }));
+  const ids = bookings.map((b) => ({ id: b.id, identity: customerIdentity(b.customerEmail, b.customerPhone, b.customerId ?? null, b.companyId) }));
   const linkedIds = [...new Set(ids.map((x) => x.identity?.customerId).filter((c): c is string => !!c))];
   const unlinked = ids.filter((x) => x.identity && !x.identity.customerId);
   const emails = [...new Set(unlinked.map((x) => x.identity!.email).filter((e): e is string => !!e))];
   const phones = [...new Set(unlinked.filter((x) => !x.identity!.email && x.identity!.phone).map((x) => x.identity!.phone!))];
   if (linkedIds.length === 0 && emails.length === 0 && phones.length === 0) return new Map();
+  // All the bookings shown together are one venue's, so one company's.
+  const companyId = bookings[0]?.companyId;
   const rows = await prisma.customer.findMany({
     where: {
+      companyId,
       OR: [
         ...(linkedIds.length ? [{ id: { in: linkedIds } }] : []),
         ...(emails.length ? [{ email: { in: emails } }] : []),

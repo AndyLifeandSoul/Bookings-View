@@ -62,6 +62,7 @@ export default async function LiveFloorPage({
         customerEmail: true,
         customerPhone: true,
         customerId: true,
+        companyId: true,
         partySize: true,
         startTime: true,
         endTime: true,
