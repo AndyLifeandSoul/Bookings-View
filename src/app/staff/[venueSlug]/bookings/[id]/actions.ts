@@ -418,7 +418,7 @@ export async function sendReply(formData: FormData): Promise<ActionResult> {
   } else if (!booking.customerEmail) {
     sendError = "This booking has no customer email on file, logged only, not sent.";
   } else {
-    const result = await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: body });
+    const result = await sendVenueMail({ bookingId: id, mailbox: booking.venue.email, to: booking.customerEmail, subject, text: body });
     if (!result.ok) sendError = `Logged, but sending failed: ${result.error}`;
   }
 
@@ -728,7 +728,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
         booking.bookingRef ? ` (${booking.bookingRef})` : ""
       }`;
       const emailResult = booking.venue.email
-        ? await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
+        ? await sendVenueMail({ bookingId: booking.id, mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
         : { ok: false as const };
       if (emailResult.ok) await logOutboundEmail(booking.id, subject, rendered.text, "payment");
     }

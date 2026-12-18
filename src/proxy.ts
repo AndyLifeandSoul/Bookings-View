@@ -38,7 +38,9 @@ export async function proxy(request: NextRequest) {
   // manually hitting the URL. Caught while wiring up the actual scheduler.
   // /api/health is Railway's deploy check: it has to answer without a
   // session, and it returns nothing but ok / not ok.
-  if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/") || pathname === "/api/health") {
+  // /api/webhooks/ses-inbound is called by Amazon (SNS), never a browser:
+  // it checks Amazon's signature on every message itself.
+  if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/cron/") || pathname === "/api/health" || pathname === "/api/webhooks/ses-inbound") {
     return pass();
   }
   // Forgot-password pages are for people who can't sign in.

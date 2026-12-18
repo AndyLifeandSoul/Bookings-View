@@ -117,6 +117,7 @@ export async function sendBookingConfirmationEmail(params: {
     : `Your booking is confirmed${params.bookingRef ? ` (${params.bookingRef})` : ""} for ${venue.name}`;
 
   const result = await sendVenueMail({
+    bookingId: params.bookingId,
     mailbox: venue.email,
     to: customerEmail,
     subject,

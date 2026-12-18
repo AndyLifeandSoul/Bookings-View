@@ -231,7 +231,7 @@ export async function sendProposal(formData: FormData): Promise<ActionResult> {
   );
   const subject = `Your proposal from ${booking.venue.name}${booking.bookingRef ? ` (${booking.bookingRef})` : ""}`;
   const sent = booking.venue.email
-    ? await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
+    ? await sendVenueMail({ bookingId: booking.id, mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html })
     : { ok: false as const, error: "This venue has no email address set." };
   if (sent.ok) await logOutboundEmail(booking.id, subject, rendered.text, "proposal");
 

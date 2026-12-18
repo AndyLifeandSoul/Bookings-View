@@ -48,7 +48,7 @@ export async function sendCancellationEmail(
     outro: ["Reply to this email if you have any questions."],
   });
   const subject = `Your booking${booking.bookingRef ? ` ${booking.bookingRef}` : ""} at ${booking.venue.name} is cancelled`;
-  const res = await sendVenueMail({ mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html });
+  const res = await sendVenueMail({ bookingId: booking.id, mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html });
   if (!res.ok) {
     console.error(`[cancellation-email] ${booking.id} not sent: ${res.error}`);
     return "failed";

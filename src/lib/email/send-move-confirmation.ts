@@ -83,7 +83,7 @@ export async function sendMoveConfirmation(bookingId: string, actor: string): Pr
   if (!venue.email) return "failed";
 
   const rendered = renderMoveConfirmation(booking);
-  const result = await sendVenueMail({ mailbox: venue.email, to: booking.customerEmail, subject: rendered.subject, text: rendered.text, html: rendered.html });
+  const result = await sendVenueMail({ bookingId: booking.id, mailbox: venue.email, to: booking.customerEmail, subject: rendered.subject, text: rendered.text, html: rendered.html });
   if (!result.ok) {
     console.error(`[move-confirmation] ${booking.id} not sent: ${result.error}`);
     return "failed";
