@@ -14,6 +14,8 @@ export interface SummaryInput {
   minDurationMinutes: number | null;
   maxDurationMinutes: number | null;
   runsUntilClose: boolean;
+  /// "Bigger groups stay longer" rows, in form order. Optional for older callers.
+  partyRules?: { from: number | null; minMinutes: number | null }[];
   days: number[];
   windows: Record<number, { earliest: string; latest: string }>;
   bookingCutoffDays: number | null;
@@ -143,6 +145,16 @@ export function buildSummary(s: SummaryInput): Summary {
       lines.push(
         `Stays ${formatDuration(s.minDurationMinutes)} to ${formatDuration(s.maxDurationMinutes)}, the guest picks.`,
       );
+    }
+    for (const r of s.partyRules ?? []) {
+      if (r.from == null || r.minMinutes == null) continue;
+      if (r.minMinutes <= s.minDurationMinutes) {
+        warnings.push(`The rule for groups of ${r.from}+ isn't longer than the shortest stay, so it does nothing.`);
+      } else if (r.minMinutes > s.maxDurationMinutes) {
+        warnings.push(`Groups of ${r.from}+ must stay longer than the longest stay, so they couldn't book.`);
+      } else {
+        lines.push(`Groups of ${r.from} or more stay at least ${formatDuration(r.minMinutes)}.`);
+      }
     }
   }
 
@@ -289,6 +301,11 @@ export function readSummaryInput(
     minDurationMinutes: num("minDurationMinutes"),
     maxDurationMinutes: num("maxDurationMinutes"),
     runsUntilClose: fd.get("runsUntilClose") === "on",
+    partyRules: fd.getAll("partyRuleFrom").map((v, i) => {
+      const from = String(v).trim() === "" ? null : Number(v);
+      const min = Number(fd.getAll("partyRuleMin")[i]);
+      return { from: Number.isFinite(from) ? from : null, minMinutes: Number.isFinite(min) ? min : null };
+    }),
     days: fd.getAll("availableDaysOfWeek").map((v) => Number(v)),
     windows,
     bookingCutoffDays: num("bookingCutoffDays"),

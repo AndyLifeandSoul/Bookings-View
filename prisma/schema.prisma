@@ -470,6 +470,11 @@ model BookingType {
   /// steps. Must evenly divide (maxDurationMinutes - minDurationMinutes)
   /// in the common case, but the availability engine doesn't require that.
   durationStepMinutes Int @default(30)
+  /// Longer minimum stays for bigger groups, e.g.
+  /// [{ "fromPartySize": 6, "minDurationMinutes": 120 }] = groups of 6 or
+  /// more book for at least 2 hours. Only ever raises minDurationMinutes.
+  /// Null = no rule. See src/lib/availability/party-duration.ts.
+  partyDurationRules Json?
 
   /// Granularity of start times offered within opening hours, e.g. every 15
   /// or 30 minutes.

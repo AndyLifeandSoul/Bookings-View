@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createManualBooking, getTableAvailability, searchGuests, type GuestMatch } from "./actions";
 import { computeEndTime, type BookingTypeOption } from "./time-fields";
+import { minDurationForParty } from "@/lib/availability/party-duration";
 import { Armchair, CalendarDays, ClipboardCheck, Mail, Minus, Phone, Plus, UserRound } from "lucide-react";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { DatePicker } from "@/components/date-picker";
@@ -95,16 +96,33 @@ export function NewBookingForm({
   const isToday = date === today;
   const hasEmail = customerEmail.includes("@");
 
+  /** The type's shortest stay for this many guests (bigger groups can need longer). */
+  function shortestStay(typeId: string, guests: string): number | undefined {
+    const type = bookingTypes.find((t) => t.id === typeId);
+    if (!type) return undefined;
+    return minDurationForParty(type.minDurationMinutes, type.partyDurationRules, Number(guests) || 0);
+  }
+
   function handleBookingTypeChange(id: string) {
     setBookingTypeId(id);
-    const type = bookingTypes.find((t) => t.id === id);
-    setEndTime(computeEndTime(startTime, type?.minDurationMinutes));
+    setEndTime(computeEndTime(startTime, shortestStay(id, partySize)));
   }
 
   function handleStartTimeChange(value: string) {
     setStartTime(value);
-    const type = bookingTypes.find((t) => t.id === bookingTypeId);
-    setEndTime(computeEndTime(value, type?.minDurationMinutes));
+    setEndTime(computeEndTime(value, shortestStay(bookingTypeId, partySize)));
+  }
+
+  /**
+   * A bigger group can push the end time later (e.g. 6+ stay at least 2
+   * hours), but never pulls it earlier: a longer stay staff already chose
+   * is kept, and they can still shorten it by hand afterwards.
+   */
+  function handlePartySizeChange(value: string) {
+    setPartySize(value);
+    const min = shortestStay(bookingTypeId, value);
+    const longEnough = computeEndTime(startTime, min);
+    if (min != null && endTime < longEnough) setEndTime(longEnough);
   }
 
   function toggleTable(id: string) {
@@ -319,7 +337,7 @@ export function NewBookingForm({
           <FieldLabel>Guests</FieldLabel>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex h-10 items-center overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
-              <button type="button" onClick={() => setPartySize(String(Math.max(1, guests - 1)))} aria-label="One fewer guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
+              <button type="button" onClick={() => handlePartySizeChange(String(Math.max(1, guests - 1)))} aria-label="One fewer guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
                 <Minus className="h-4 w-4" strokeWidth={2.25} />
               </button>
               <input
@@ -329,10 +347,10 @@ export function NewBookingForm({
                 inputMode="numeric"
                 aria-label="Guests"
                 value={partySize}
-                onChange={(e) => setPartySize(e.target.value)}
+                onChange={(e) => handlePartySizeChange(e.target.value)}
                 className="h-full w-14 border-x border-zinc-200 text-center text-sm font-semibold tabular-nums text-zinc-900 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
               />
-              <button type="button" onClick={() => setPartySize(String(guests + 1))} aria-label="One more guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
+              <button type="button" onClick={() => handlePartySizeChange(String(guests + 1))} aria-label="One more guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
                 <Plus className="h-4 w-4" strokeWidth={2.25} />
               </button>
             </div>
@@ -340,7 +358,7 @@ export function NewBookingForm({
               <button
                 key={n}
                 type="button"
-                onClick={() => setPartySize(String(n))}
+                onClick={() => handlePartySizeChange(String(n))}
                 className={`h-8 min-w-8 rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors ${
                   guests === n ? "bg-[var(--accent-soft)] text-[var(--accent-soft-text)]" : "text-zinc-500 hover:bg-zinc-100"
                 }`}

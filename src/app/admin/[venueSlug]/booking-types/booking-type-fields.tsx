@@ -10,6 +10,7 @@ import { DateOverrideField, type DateOverrideRow } from "./date-override-field";
 import { DayWindowsField } from "./day-windows-field";
 import { PRESETS, type PresetId, type PresetValues } from "./booking-type-presets";
 import { buildSummary, formatDuration, readSummaryInput, type Summary } from "./booking-type-summary";
+import { parsePartyDurationRules, type PartyDurationRule } from "@/lib/availability/party-duration";
 
 type BookingTypeDefaults = BookingType & {
   dateOverrides?: { dateFrom: Date; dateTo: Date; startTime: string | null; endTime: string | null; allow: boolean; note: string | null }[];
@@ -36,6 +37,7 @@ interface Initial {
   startTimeStepMinutes: number;
   bufferMinutes: number;
   runsUntilClose: boolean;
+  partyDurationRules: PartyDurationRule[];
   availableDaysOfWeek: number[];
   dayWindows: { dayOfWeek: number; earliestBookingTime: string; latestBookingTime: string }[];
   dateOverrides: DateOverrideRow[];
@@ -86,6 +88,7 @@ function fromSaved(d: BookingTypeDefaults): Initial {
     startTimeStepMinutes: d.startTimeStepMinutes,
     bufferMinutes: d.bufferMinutes,
     runsUntilClose: d.runsUntilClose,
+    partyDurationRules: parsePartyDurationRules(d.partyDurationRules),
     availableDaysOfWeek: d.availableDaysOfWeek,
     dayWindows: d.dayWindows ?? [],
     dateOverrides: (d.dateOverrides ?? []).map((o) => ({
@@ -144,6 +147,7 @@ function fromPreset(p: PresetValues, label: string): Initial {
     startTimeStepMinutes: p.startTimeStepMinutes,
     bufferMinutes: p.bufferMinutes,
     runsUntilClose: p.runsUntilClose,
+    partyDurationRules: [],
     availableDaysOfWeek: p.availableDaysOfWeek,
     dayWindows: p.dayWindows,
     dateOverrides: [],
@@ -279,6 +283,72 @@ function Section({ title, hint, hidden, children }: { title: string; hint?: stri
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * "Bigger groups stay longer": groups of N or more book for at least X, so
+ * the kitchen can serve them and the table can still be turned at peak.
+ * Submitted as parallel partyRuleFrom/partyRuleMin values; see the action.
+ */
+function PartyDurationRulesField({ initial, durations }: { initial: PartyDurationRule[]; durations: number[] }) {
+  const [rows, setRows] = useState(() =>
+    initial.map((r, i) => ({ key: i, from: r.fromPartySize, min: r.minDurationMinutes })),
+  );
+  const [nextKey, setNextKey] = useState(initial.length);
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <span className="text-sm font-medium text-zinc-800">
+        Bigger groups stay longer
+        <InfoTip>
+          Make larger groups book for longer, so the kitchen has time to serve them and the table can still be turned at busy times. Applies to
+          online bookings and to guests adding people to their booking. Staff can still choose any length.
+        </InfoTip>
+      </span>
+      {rows.length === 0 && <span className="text-sm text-zinc-500">No rule: every group size can book the shortest stay.</span>}
+      {rows.map((row) => (
+        <div key={row.key} className="flex flex-wrap items-center gap-2 text-sm text-zinc-700">
+          <span>Groups of</span>
+          <input
+            name="partyRuleFrom"
+            type="number"
+            min={2}
+            max={1000}
+            required
+            defaultValue={row.from}
+            aria-label="Group size"
+            className={`${inputClass} w-20`}
+          />
+          <span>or more stay at least</span>
+          <select name="partyRuleMin" defaultValue={row.min} aria-label="Shortest stay for this group size" className={selectClass}>
+            {withCurrent(durations, row.min).map((m) => (
+              <option key={m} value={m}>
+                {formatDuration(m)}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
+            className="text-sm text-zinc-500 underline hover:text-zinc-800"
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      {rows.length < 3 && (
+        <button
+          type="button"
+          onClick={() => {
+            setRows((rs) => [...rs, { key: nextKey, from: 6, min: 120 }]);
+            setNextKey((k) => k + 1);
+          }}
+          className="w-fit text-sm font-medium text-zinc-700 underline hover:text-zinc-900"
+        >
+          + Add a rule for bigger groups
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -522,6 +592,7 @@ function FormBody({
                 </select>
               </Field>
             </div>
+            <PartyDurationRulesField initial={initial.partyDurationRules} durations={durations} />
           </div>
         </Section>
 

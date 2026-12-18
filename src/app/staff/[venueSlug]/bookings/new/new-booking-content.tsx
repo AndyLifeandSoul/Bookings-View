@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { NewBookingForm } from "./new-booking-form";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import { CloseModalButton } from "../[id]/close-modal-button";
+import { parsePartyDurationRules } from "@/lib/availability/party-duration";
 
 /**
  * Shared body of the Add-booking view, rendered either as the standalone
@@ -56,7 +57,7 @@ export async function NewBookingBody({
           venueId={venue.id}
           venueSlug={venue.slug}
           defaultDate={date}
-          bookingTypes={bookingTypes.map((t) => ({ id: t.id, name: t.name, minDurationMinutes: t.minDurationMinutes }))}
+          bookingTypes={bookingTypes.map((t) => ({ id: t.id, name: t.name, minDurationMinutes: t.minDurationMinutes, partyDurationRules: parsePartyDurationRules(t.partyDurationRules) }))}
           tables={tables.map((t) => ({ id: t.id, label: t.label, minCovers: t.minCovers, maxCovers: t.maxCovers, areaId: t.areaId }))}
           areas={areas}
           staffName={session.role === "STAFF" ? "" : session.name}

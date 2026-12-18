@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import type { ActionResult } from "@/components/action-form";
-import type { DepositType, TableFillMode } from "@/generated/prisma";
+import { Prisma, type DepositType, type TableFillMode } from "@/generated/prisma";
+import { parsePartyDurationRules } from "@/lib/availability/party-duration";
 import { adminVenueById } from "@/lib/admin/require-admin-venue";
 
 /**
@@ -51,6 +52,8 @@ interface ParsedFields {
   maxDurationMinutes: number;
   durationStepMinutes: number;
   startTimeStepMinutes: number;
+  /// Longer minimum stays for bigger groups (see party-duration.ts).
+  partyDurationRules: Prisma.InputJsonValue | typeof Prisma.DbNull;
   depositType: DepositType;
   depositAmount: number | null;
   requiresPreOrder: boolean;
@@ -155,6 +158,35 @@ function parseFields(formData: FormData): ParseResult {
     maxDurationMinutes < minDurationMinutes
   ) {
     return { ok: false, error: "Duration range is invalid: max must be at least min, and min at least 15 minutes." };
+  }
+
+  // "Bigger groups stay longer" rows: partyRuleFrom[i] guests or more book
+  // for at least partyRuleMin[i] minutes. A row with no size is skipped, so
+  // clearing the size removes the rule.
+  const ruleFroms = formData.getAll("partyRuleFrom").map((v) => String(v).trim());
+  const ruleMins = formData.getAll("partyRuleMin").map((v) => String(v).trim());
+  const rawRules: { fromPartySize: number; minDurationMinutes: number }[] = [];
+  for (let i = 0; i < ruleFroms.length; i++) {
+    if (!ruleFroms[i]) continue;
+    const fromPartySize = Number(ruleFroms[i]);
+    const ruleMin = Number(ruleMins[i]);
+    if (!Number.isInteger(fromPartySize) || fromPartySize < 2) {
+      return { ok: false, error: "A bigger-group rule needs a group size of 2 or more." };
+    }
+    if (!Number.isFinite(ruleMin)) {
+      return { ok: false, error: "Choose the shortest stay for each bigger-group rule." };
+    }
+    if (ruleMin <= minDurationMinutes) {
+      return { ok: false, error: `The stay for groups of ${fromPartySize}+ must be longer than the shortest stay, or the rule does nothing.` };
+    }
+    if (ruleMin > maxDurationMinutes) {
+      return { ok: false, error: `The stay for groups of ${fromPartySize}+ is longer than the longest stay, so they couldn't book at all.` };
+    }
+    rawRules.push({ fromPartySize, minDurationMinutes: ruleMin });
+  }
+  const partyRules = parsePartyDurationRules(rawRules);
+  if (partyRules.length !== rawRules.length) {
+    return { ok: false, error: "Two bigger-group rules have the same group size." };
   }
 
   const durationStepMinutes = Number(formData.get("durationStepMinutes") ?? 30);
@@ -313,6 +345,7 @@ function parseFields(formData: FormData): ParseResult {
       maxDurationMinutes,
       durationStepMinutes,
       startTimeStepMinutes,
+      partyDurationRules: partyRules.length > 0 ? partyRules.map((r) => ({ ...r })) : Prisma.DbNull,
       depositType,
       depositAmount,
       requiresPreOrder,

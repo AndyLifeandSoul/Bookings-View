@@ -1,9 +1,13 @@
 import { TimeSelect } from "@/components/time-select";
+import type { PartyDurationRule } from "@/lib/availability/party-duration";
 
 export interface BookingTypeOption {
   id: string;
   name: string;
   minDurationMinutes: number;
+  /// Longer minimum stays for bigger groups (see party-duration.ts). Staff
+  /// can still pick any length; this only sets the starting end time.
+  partyDurationRules?: PartyDurationRule[];
 }
 
 /**
