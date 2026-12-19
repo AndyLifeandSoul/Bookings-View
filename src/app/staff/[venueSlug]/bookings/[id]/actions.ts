@@ -687,7 +687,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
       reference: booking.id,
       description: description ?? `Payment request for ${booking.venue.name} booking`,
       customerEmail: booking.customerEmail ?? undefined,
-      returnUrl: `${customerAppUrl}/payment-received?booking=${encodeURIComponent(venueSlug)}`,
+      returnUrl: `${customerAppUrl}/payment-received?booking=${encodeURIComponent(venueSlug)}&ref=${encodeURIComponent(booking.id)}`,
       cancelUrl: `${customerAppUrl}/payment-cancelled?booking=${encodeURIComponent(venueSlug)}`,
     });
 
@@ -899,7 +899,7 @@ export async function addPreOrderItems(formData: FormData): Promise<ActionResult
       reference: booking.id,
       description,
       customerEmail: booking.customerEmail ?? undefined,
-      returnUrl: `${customerAppUrl}/payment-received?booking=${encodeURIComponent(venueSlug)}`,
+      returnUrl: `${customerAppUrl}/payment-received?booking=${encodeURIComponent(venueSlug)}&ref=${encodeURIComponent(booking.id)}`,
       cancelUrl: `${customerAppUrl}/payment-cancelled?booking=${encodeURIComponent(venueSlug)}`,
     });
 

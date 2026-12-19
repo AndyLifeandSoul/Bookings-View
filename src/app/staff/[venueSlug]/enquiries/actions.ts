@@ -186,7 +186,7 @@ export async function sendProposal(formData: FormData): Promise<ActionResult> {
         reference: `${booking.bookingRef ?? booking.id} ${stage.label}`.slice(0, 60),
         description: `${stage.label} for ${booking.venue.name}`,
         customerEmail: booking.customerEmail,
-        returnUrl: `${getCustomerAppUrl()}/payment-received?booking=${encodeURIComponent(venueSlug)}`,
+        returnUrl: `${getCustomerAppUrl()}/payment-received?booking=${encodeURIComponent(venueSlug)}&ref=${encodeURIComponent(booking.id)}`,
         cancelUrl: `${getCustomerAppUrl()}/payment-cancelled?booking=${encodeURIComponent(venueSlug)}`,
       });
       const payment = await prisma.payment.create({
