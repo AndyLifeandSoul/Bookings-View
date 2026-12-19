@@ -117,6 +117,22 @@ model PaymentAccount {
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
+  /// Keys a venue owner connected from Settings, Payments. Encrypted with
+  /// PAYMENT_KEYS_SECRET (lib/payments/key-store.ts), only ever read by the
+  /// guest site. When set they win over the DOJO_*_<code> variables; when
+  /// not, the variables are used exactly as before.
+  apiKeyEnc        String?
+  webhookSecretEnc String?
+  /// "sandbox" or "live", from the key's prefix.
+  providerEnv      String?
+  /// The provider's id for the webhook subscription made when connecting.
+  webhookId        String?
+  connectedAt      DateTime?
+  connectedBy      String?
+  /// The latest £1 connection test: its payment intent, and when it was paid.
+  testIntentId     String?
+  testPassedAt     DateTime?
+
   venues   Venue[]
   payments Payment[]
 

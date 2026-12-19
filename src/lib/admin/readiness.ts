@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/client";
+import { paymentConnection } from "@/lib/admin/payment-connection";
 
 export interface ReadinessItem {
   key: string;
@@ -40,6 +41,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
     },
   });
   const base = `/admin/${venue.slug}`;
+  const payments = await paymentConnection(venueId);
   const types = venue.bookingTypes;
   const takesMoney = types.some((t) => t.depositType !== "NONE" || (t.requiresPreOrder && t.preOrderPaymentRequired) || t.noShowFeePence);
   const missingMenus = types.filter((t) => t.requiresPreOrder && !t.preOrderMenuId).map((t) => t.name);
@@ -91,7 +93,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
     {
       key: "payments",
       label: "Card payments",
-      done: !takesMoney || (!!venue.paymentAccountId && !!venue.legalEntityName),
+      done: !takesMoney || (payments.kind !== "none" && !!venue.legalEntityName),
       required: true,
       detail: takesMoney
         ? "Some booking types take payment, so connect your card payment account. An owner does this in Payments."

@@ -75,28 +75,13 @@ export interface PaymentProvider {
 }
 
 /**
- * The Dojo payment account codes, one per venue. Each venue has its own Dojo
- * MID, so its own API key and webhook, and a PaymentAccount.code that matches
- * the DOJO_API_KEY_<code> / DOJO_WEBHOOK_SECRET_<code> env vars. See
- * get-provider.ts.
+ * A payment account's code: capital letters, numbers and underscores, one
+ * per account. The guest site holds the keys for each (connected from
+ * Settings, Payments, or the DOJO_*_<code> variables for older accounts),
+ * so any account can take payments, not a fixed list.
  */
-export type PaymentAccountCode =
-  | "DV8"
-  | "BLACK_BEAR_LODGE"
-  | "RUMBA_CONGLETON"
-  | "RUMBA_NANTWICH"
-  | "RUMBA_MACCLESFIELD"
-  | "CRAZY_MOOSE_CONGLETON"
-  | "CRAZY_MOOSE_NANTWICH"
-  | "ARRIBA";
+export type PaymentAccountCode = string;
 
-export const PAYMENT_ACCOUNT_CODES: PaymentAccountCode[] = [
-  "DV8",
-  "BLACK_BEAR_LODGE",
-  "RUMBA_CONGLETON",
-  "RUMBA_NANTWICH",
-  "RUMBA_MACCLESFIELD",
-  "CRAZY_MOOSE_CONGLETON",
-  "CRAZY_MOOSE_NANTWICH",
-  "ARRIBA",
-];
+export function isPaymentAccountCode(code: string | null | undefined): code is PaymentAccountCode {
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,40}$/.test(code);
+}

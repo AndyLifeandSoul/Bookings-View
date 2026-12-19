@@ -5,6 +5,7 @@ import { passwordProblem } from "@/lib/auth/password-rules";
 import { clearFailures } from "@/lib/auth/login-guard";
 import { sendSystemMail } from "@/lib/email/system-mail";
 import { bumpCounter } from "@/lib/rate-limit-store";
+import { staffAppUrl } from "@/lib/app-url";
 
 /**
  * Forgot-password links for staff logins (audit S5). The link holds a
@@ -24,7 +25,7 @@ function hashToken(token: string): string {
  * pointed at an old Railway address, which sent reset links to a 404.
  */
 function appUrl(): string {
-  return (process.env.STAFF_APP_URL || "https://diary.bookmein.now").replace(/\/+$/, "");
+  return staffAppUrl();
 }
 
 /** Always behaves the same whether or not the email has a login, so it can't be used to find out who does. */

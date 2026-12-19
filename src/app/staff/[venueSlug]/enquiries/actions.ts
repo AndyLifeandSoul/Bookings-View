@@ -7,7 +7,7 @@ import type { ActionResult } from "@/components/action-form";
 import { logBookingEvent } from "@/lib/bookings/events";
 import { sendStaffConfirmation } from "@/lib/email/send-booking-confirmation";
 import { createPaymentIntentViaCustomerApp } from "@/lib/payments/remote-intent";
-import { PAYMENT_ACCOUNT_CODES, type PaymentAccountCode } from "@/lib/payments/types";
+import { isPaymentAccountCode, type PaymentAccountCode } from "@/lib/payments/types";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
 import { sendVenueMail } from "@/lib/email/send";
 import { renderVenueEmail } from "@/lib/email/templates";
@@ -173,7 +173,7 @@ export async function sendProposal(formData: FormData): Promise<ActionResult> {
     .map((label, i) => ({ label: label.trim(), amountPence: Math.round(Number(amounts[i] || 0) * 100), due: /^\d{4}-\d{2}-\d{2}$/.test(dues[i] ?? "") ? dues[i] : null }))
     .filter((s) => s.label && s.amountPence > 0);
 
-  if (stages.length > 0 && (!booking.venue.paymentAccount || !PAYMENT_ACCOUNT_CODES.includes(booking.venue.paymentAccount.code as PaymentAccountCode))) {
+  if (stages.length > 0 && (!booking.venue.paymentAccount || !isPaymentAccountCode(booking.venue.paymentAccount.code))) {
     return { error: `${booking.venue.name} has no payment account set up, so payment links can't be sent.` };
   }
 

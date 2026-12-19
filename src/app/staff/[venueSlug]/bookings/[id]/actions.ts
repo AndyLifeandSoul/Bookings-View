@@ -11,7 +11,7 @@ import { logOutboundEmail } from "@/lib/email/log-message";
 import type { ActionResult } from "@/components/action-form";
 import type { BookingStatus, PaymentPurpose } from "@/generated/prisma";
 import { createPaymentIntentViaCustomerApp } from "@/lib/payments/remote-intent";
-import { PAYMENT_ACCOUNT_CODES, type PaymentAccountCode } from "@/lib/payments/types";
+import { isPaymentAccountCode, type PaymentAccountCode } from "@/lib/payments/types";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
 import { validateAndPricePreOrder, InvalidPreOrderError, type PreOrderLineInput, type PreOrderModifierInput } from "@/lib/pre-order/validate";
 import { toMinutes, formatMinutes } from "@/lib/bookings/time";
@@ -662,7 +662,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
   if (!booking.venue.paymentAccount) {
     return { error: `${booking.venue.name} isn't set up to take card payments yet. An owner can connect it in Settings, Payments.` };
   }
-  if (!PAYMENT_ACCOUNT_CODES.includes(booking.venue.paymentAccount.code as PaymentAccountCode)) {
+  if (!isPaymentAccountCode(booking.venue.paymentAccount.code)) {
     return { error: `${booking.venue.name}'s payment account code "${booking.venue.paymentAccount.code}" isn't recognised.` };
   }
 
@@ -882,7 +882,7 @@ export async function addPreOrderItems(formData: FormData): Promise<ActionResult
 
   const addedAmountDisplay = `£${(addedAmountInPence / 100).toFixed(2)}`;
 
-  if (!booking.venue.paymentAccount || !PAYMENT_ACCOUNT_CODES.includes(booking.venue.paymentAccount.code as PaymentAccountCode)) {
+  if (!booking.venue.paymentAccount || !isPaymentAccountCode(booking.venue.paymentAccount.code)) {
     revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
     return {
       error: `Items were added, but ${booking.venue.name} isn't set up to take card payments, so no payment request could be raised automatically. Use "Request a payment" below for ${addedAmountDisplay}.`,

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/client";
 import { venueReadiness } from "@/lib/admin/readiness";
+import { paymentConnection } from "@/lib/admin/payment-connection";
 
 export type TileTone = "ok" | "warn" | "quiet";
 export interface TileStatus {
@@ -34,6 +35,7 @@ export async function venueTileStatuses(venueId: string): Promise<Record<string,
     prisma.emailCopy.count({ where: { venueId } }),
   ]);
   const item = (key: string) => readiness.items.find((i) => i.key === key);
+  const connection = await paymentConnection(venueId);
   const contact = item("contact");
   const brand = item("brand");
   const payments = item("payments");
@@ -58,7 +60,14 @@ export async function venueTileStatuses(venueId: string): Promise<Record<string,
     rules: venue.onlineBookingLive
       ? { text: `Online booking on, free cancellation to ${venue.refundCutoffHours}h`, tone: "ok" }
       : { text: "Online booking is paused", tone: "warn" },
-    payments: !payments?.done ? { text: "Needs connecting", tone: "warn" } : payments.detail.startsWith("Not needed") ? { text: "Not needed yet", tone: "quiet" } : { text: "Connected", tone: "ok" },
+    payments:
+      connection.kind === "connected"
+        ? { text: connection.live ? "Connected" : "Connected in test mode", tone: connection.live ? "ok" : "warn" }
+        : connection.kind === "managed"
+          ? { text: "Set up by Book Me In", tone: "ok" }
+          : !payments?.done
+            ? { text: "Needs connecting", tone: "warn" }
+            : { text: "Not connected, nothing takes payment yet", tone: "quiet" },
     emails: { text: customEmails ? `${customEmails} of 3 in your own words` : "Standard wording", tone: "ok" },
     menus: !menusLinked?.done ? { text: "A booking type needs a menu", tone: "warn" } : menus ? { text: plural(menus, "menu"), tone: "ok" } : { text: "None yet", tone: "quiet" },
     extras: extras ? { text: `${extras} on offer`, tone: "ok" } : { text: "None yet", tone: "quiet" },
