@@ -1,21 +1,21 @@
-import Link from "next/link";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { venuesForSession } from "@/lib/staff/venue-access";
 import { getUnreadMessageCount } from "@/lib/staff/get-unread-message-count";
 import { getPendingEnquiryCount } from "@/lib/staff/get-pending-enquiry-count";
 import { getAttentionCounts } from "@/lib/staff/get-attention-counts";
 import { TopBar } from "@/components/top-bar";
+import { managerNav } from "@/lib/nav";
+import { isHqEmail } from "@/lib/hq/require-hq";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Top-level chrome for the whole /staff/[venueSlug] app, Diary / Enquiries
- * / Messages / Sign out, per Andy's nav spec. Deliberately no "List view"
- * tab here, that stays a secondary link off the Diary page (see its
- * page.tsx), not a top-level tab, per "List view should only be used as an
- * option for staff".
+ * Top-level chrome for the whole /staff/[venueSlug] app. Staff logins get
+ * the short bar (Diary, Enquiries, Floor, Guest list, Messages); owners
+ * and managers get the same bar they have everywhere (lib/nav.ts), opened
+ * on this venue. List view stays a secondary link off the Diary page.
  *
  * Unlike /admin's top-level layout, this one IS venue-scoped (every route
  * under here has a venueSlug), so the venue switcher lives in this bar,
@@ -45,21 +45,17 @@ export default async function StaffVenueLayout({
   return (
     <StaffNameProvider required={session.role === "STAFF"} venueLabel={session.name}>
       <TopBar
-        navItems={[
-          { href: `/staff/${venue.slug}/diary`, label: "Diary", fallback: true, icon: "calendar" },
-          {
-            href: `/staff/${venue.slug}/enquiries`,
-            label: enquiryCount > 0 ? `Enquiries (${enquiryCount})` : "Enquiries",
-            icon: "inbox",
-          },
-          { href: `/staff/${venue.slug}/floor`, label: "Floor", icon: "floor" },
-          { href: `/staff/${venue.slug}/guest-list`, label: "Guest list", icon: "guestlist" },
-          {
-            href: `/staff/${venue.slug}/messages`,
-            label: unreadCount > 0 ? `Messages (${unreadCount})` : "Messages",
-            icon: "messages",
-          },
-        ]}
+        navItems={
+          session.role === "STAFF"
+            ? [
+                { href: `/staff/${venue.slug}/diary`, label: "Diary", fallback: true, icon: "calendar" },
+                { href: `/staff/${venue.slug}/enquiries`, label: enquiryCount > 0 ? `Enquiries (${enquiryCount})` : "Enquiries", icon: "inbox" },
+                { href: `/staff/${venue.slug}/floor`, label: "Floor", icon: "floor" },
+                { href: `/staff/${venue.slug}/guest-list`, label: "Guest list", icon: "guestlist" },
+                { href: `/staff/${venue.slug}/messages`, label: unreadCount > 0 ? `Messages (${unreadCount})` : "Messages", icon: "messages" },
+              ]
+            : managerNav({ venueSlug: venue.slug, unread: unreadCount, enquiries: enquiryCount, isHq: session.role === "OWNER" && isHqEmail(session.email) })
+        }
         userName={session.name}
         userRole={session.role}
         rightExtra={
@@ -67,14 +63,6 @@ export default async function StaffVenueLayout({
             {/* The switcher already shows the venue; the plain name is for logins with only one venue. */}
             {venues.length <= 1 && <span className="text-sm font-medium text-zinc-200">{venue.name}</span>}
             <VenueSwitcher venues={venues} currentSlug={venue.slug} variant="dark" attention={attention} />
-            {session.role !== "STAFF" && (
-              <Link
-                href={`/admin/${venue.slug}/details`}
-                className="text-sm text-zinc-300 underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-white hover:decoration-zinc-400"
-              >
-                Admin
-              </Link>
-            )}
           </div>
         }
       />

@@ -660,7 +660,7 @@ export async function requestPayment(formData: FormData): Promise<ActionResult> 
   });
   if (!booking) return { error: "Booking not found for this venue." };
   if (!booking.venue.paymentAccount) {
-    return { error: `${booking.venue.name} has no Dojo payment account assigned - ask an admin to set one in Admin before requesting payment.` };
+    return { error: `${booking.venue.name} isn't set up to take card payments yet. An owner can connect it in Settings, Payments.` };
   }
   if (!PAYMENT_ACCOUNT_CODES.includes(booking.venue.paymentAccount.code as PaymentAccountCode)) {
     return { error: `${booking.venue.name}'s payment account code "${booking.venue.paymentAccount.code}" isn't recognised.` };
@@ -885,7 +885,7 @@ export async function addPreOrderItems(formData: FormData): Promise<ActionResult
   if (!booking.venue.paymentAccount || !PAYMENT_ACCOUNT_CODES.includes(booking.venue.paymentAccount.code as PaymentAccountCode)) {
     revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
     return {
-      error: `Items were added, but ${booking.venue.name} has no valid Dojo payment account, so no payment request could be raised automatically. Use "Request a payment" below for ${addedAmountDisplay}.`,
+      error: `Items were added, but ${booking.venue.name} isn't set up to take card payments, so no payment request could be raised automatically. Use "Request a payment" below for ${addedAmountDisplay}.`,
     };
   }
 

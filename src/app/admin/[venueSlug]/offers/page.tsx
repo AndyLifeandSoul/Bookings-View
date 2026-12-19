@@ -10,6 +10,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createOfferCode, deleteOfferCode, updateOfferCode } from "./actions";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -108,10 +109,7 @@ export default async function OfferCodesPage({ params }: { params: Promise<{ ven
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Offer codes</h2>
-        <p className="mt-1 text-sm text-zinc-500">Guests enter these on the booking page for money off what they pay online. Share them in posts, emails or with partners.</p>
-      </div>
+      <SettingsHeader title="Offer codes" intro="Codes guests enter on the booking page for money off what they pay online. Share them in posts, emails or with partners." help="offers" />
 
       {codes.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-8 text-center">

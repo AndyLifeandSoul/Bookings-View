@@ -272,9 +272,9 @@ function withCurrent(options: number[], current: number | null): number[] {
 const inputClass = "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900";
 const selectClass = "rounded-md border border-zinc-300 bg-white px-2.5 py-2 text-sm text-zinc-900";
 
-function Section({ title, hint, hidden, children }: { title: string; hint?: string; hidden?: boolean; children: React.ReactNode }) {
+function Section({ id, title, hint, hidden, children }: { id?: string; title: string; hint?: string; hidden?: boolean; children: React.ReactNode }) {
   return (
-    <section hidden={hidden} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]">
+    <section id={id} hidden={hidden} className="scroll-mt-32 flex min-w-0 flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]">
       <div>
         <h3 className="text-sm font-semibold text-zinc-900">
           {title}
@@ -473,8 +473,29 @@ function FormBody({
     >
       {editingId && <input type="hidden" name="id" value={editingId} />}
 
+      <nav aria-label="Sections" className="sticky top-[var(--topbar-h,56px)] z-10 -mx-1 flex flex-wrap gap-1 bg-zinc-50/90 px-1 py-2 backdrop-blur lg:col-span-2">
+        {[
+          ["bt-basics", "Basics"],
+          ["bt-group", "Group and length"],
+          ["bt-when", "When"],
+          ...(capacityMode === "TICKETED" ? [] : [["bt-where", "Where they sit"]]),
+          ["bt-payment", "Payment"],
+          ["bt-extras", "Extras"],
+          ["bt-more", "Advanced"],
+        ].map(([id, label]) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            onClick={() => id === "bt-more" && setAdvancedOpen(true)}
+            className="rounded-md px-2.5 py-1 text-sm font-medium text-zinc-600 transition-colors hover:bg-white hover:text-zinc-900"
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+
       <div className="flex min-w-0 flex-col gap-5">
-        <Section title="The basics">
+        <Section id="bt-basics" title="The basics">
           <Field label="Name">
             <input
               type="text"
@@ -522,7 +543,7 @@ function FormBody({
           </label>
         </Section>
 
-        <Section title="Who and how long">
+        <Section id="bt-group" title="Who and how long">
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Smallest group">
               <input type="number" name="minPartySize" min={1} required defaultValue={initial.minPartySize} className={`${inputClass} w-28`} />
@@ -596,7 +617,7 @@ function FormBody({
           </div>
         </Section>
 
-        <Section title="When people can book" hint="Leave the times blank to take bookings across that day's opening hours. A last arrival earlier than the first runs past midnight.">
+        <Section id="bt-when" title="When people can book" hint="Leave the times blank to take bookings across that day's opening hours. A last arrival earlier than the first runs past midnight.">
           <DayWindowsField selectedDays={initial.availableDaysOfWeek} dayWindows={initial.dayWindows} />
           <label className="flex items-start gap-2.5">
             <input type="checkbox" name="openOnSpecialDates" defaultChecked={initial.openOnSpecialDates} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
@@ -653,7 +674,7 @@ function FormBody({
           </label>
         </Section>
 
-        <Section title="Where they sit" hidden={capacityMode === "TICKETED"}>
+        <Section id="bt-where" title="Where they sit" hidden={capacityMode === "TICKETED"}>
           {areas.length === 0 ? (
             <p className="text-sm text-zinc-500">No areas set up for this venue yet, so any table can be used. Add areas under Tables.</p>
           ) : (
@@ -715,7 +736,7 @@ function FormBody({
           </div>
         </Section>
 
-        <Section title="Payment">
+        <Section id="bt-payment" title="Payment">
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-zinc-800">{capacityMode === "TICKETED" ? "Ticket price or deposit" : "Deposit"}</span>
             <input type="hidden" name="depositType" value={depositType === "CARD" ? "NONE" : depositType} />
@@ -887,7 +908,7 @@ function FormBody({
           </div>
         </Section>
 
-        <Section title="Extras">
+        <Section id="bt-extras" title="Extras">
           {addOns.length === 0 ? (
             <p className="text-sm text-zinc-500">No extras set up yet. Add things like prosecco on arrival or a birthday cake under Settings, Extras.</p>
           ) : (
@@ -907,6 +928,7 @@ function FormBody({
         </Section>
 
         <details
+          id="bt-more"
           ref={advancedRef}
           open={advancedOpen}
           onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
@@ -914,7 +936,7 @@ function FormBody({
         >
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
             <span className="flex flex-col">
-              <span className="text-sm font-semibold text-zinc-900">More settings</span>
+              <span className="text-sm font-semibold text-zinc-900">Advanced</span>
             </span>
             <span className="text-zinc-400 transition-transform group-open:rotate-180" aria-hidden="true">
               ▾
@@ -1034,7 +1056,7 @@ function FormBody({
         </details>
       </div>
 
-      <aside className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)] lg:sticky lg:top-20">
+      <aside className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)] lg:sticky lg:top-[calc(var(--topbar-h,56px)+56px)]">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">What customers will get</h3>
         </div>

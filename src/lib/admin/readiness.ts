@@ -94,9 +94,9 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       done: !takesMoney || (!!venue.paymentAccountId && !!venue.legalEntityName),
       required: true,
       detail: takesMoney
-        ? "Some booking types take payment, so the venue needs its Dojo account and company name set. Owners do this in Venue details, Card payments."
+        ? "Some booking types take payment, so connect your card payment account. An owner does this in Payments."
         : "Not needed yet: nothing you offer takes payment.",
-      href: `${base}/details`,
+      href: `${base}/payments`,
     },
     {
       key: "brand",

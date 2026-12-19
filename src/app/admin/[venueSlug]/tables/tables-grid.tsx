@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -160,6 +160,7 @@ export function TablesGrid({
   areas: { id: string; name: string }[];
   tables: GridTable[];
 }) {
+  const dndId = useId();
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(() => tables.map(toRow));
   const [error, setError] = useState<string | null>(null);
@@ -254,6 +255,7 @@ export function TablesGrid({
           <p className="px-3 py-6 text-center text-sm text-zinc-500">No tables yet. Add one below.</p>
         ) : (
           <DndContext
+            id={dndId}
             sensors={sensors}
             collisionDetection={closestCenter}
             modifiers={[restrictToVerticalAxis, restrictToParentElement]}

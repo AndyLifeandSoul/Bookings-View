@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   DndContext,
   closestCenter,
@@ -71,6 +71,7 @@ export function SortableList({
   /** Persists the new order. Called with the full ordered list of ids after each drop. */
   reorder: (orderedIds: string[]) => Promise<void>;
 }) {
+  const dndId = useId();
   const [order, setOrder] = useState(items);
   // Reset local order when the server sends a fresh list (add/delete/edit).
   // React's "adjust state on prop change during render" pattern, rather than
@@ -102,6 +103,7 @@ export function SortableList({
 
   return (
     <DndContext
+      id={dndId}
       sensors={sensors}
       collisionDetection={closestCenter}
       modifiers={[restrictToVerticalAxis, restrictToParentElement]}

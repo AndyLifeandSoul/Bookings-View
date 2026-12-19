@@ -1,7 +1,5 @@
 import { InfoTip } from "@/components/ui/info-tip";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
 import { ActionForm } from "@/components/action-form";
@@ -10,6 +8,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { createVenue } from "./actions";
 import { VenueNameFields } from "./venue-name-fields";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +21,9 @@ export default async function NewVenuePage() {
   const base = getCustomerAppUrl().replace(/^https?:\/\//, "");
 
   return (
-    <div className="animate-in mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-10">
-      <Link href="/admin/settings" className="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800">
-        <ChevronLeft className="h-4 w-4" /> Settings
-      </Link>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-zinc-900">Add a venue</h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        The basics to get it started. Online booking stays off until you switch it on, and the Go live checklist walks you through the rest: hours, tables, booking types and payments.
-      </p>
-      <Card className="mt-6">
+    <div className="max-w-3xl">
+      <SettingsHeader title="Add a venue" intro="The basics to get it started. Online booking stays off until you switch it on, and the checklist on Settings walks you through the rest." help="venues" />
+      <Card>
         <ActionForm action={createVenue} className="flex flex-col gap-5">
           <VenueNameFields bookingBase={base} />
           <label className="flex flex-col gap-1.5">
@@ -61,7 +54,7 @@ export default async function NewVenuePage() {
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-medium text-zinc-800">
                 Company name
-                <InfoTip>Must match its Dojo account.</InfoTip>
+                <InfoTip>Exactly as on your card payment contract.</InfoTip>
               </span>
               <input name="legalEntityName" className={input} placeholder="Fox and Hound Ltd" />
             </label>

@@ -10,6 +10,7 @@ import { OverrideFields } from "./override-form";
 import { OverrideRow } from "./override-row";
 import type { OverrideInitial } from "./override-form";
 import { WeeklyHoursTable, type WeeklyDay } from "./weekly-hours-table";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -76,8 +77,9 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
 
   return (
     <div className="flex flex-col gap-10">
-      <section>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Weekly opening hours</h2>
+      <SettingsHeader title="Hours and closures" intro="When you're open, and the days that are different: holidays, closures and private hire." help="hours" />
+      <section className="-mt-10">
+        <h3 className="text-base font-semibold tracking-tight text-zinc-900">Every week</h3>
         <Card padded={false} className="mt-4 overflow-hidden">
           <ActionForm key={weeklyHoursKey} action={saveWeeklyHours}>
             <input type="hidden" name="venueId" value={venue.id} />
@@ -90,7 +92,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
       </section>
 
       <section>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Special dates</h2>
+        <h3 className="text-base font-semibold tracking-tight text-zinc-900">Special dates</h3>
         <p className="mt-1 text-sm text-zinc-500">
           Closures, different hours on holidays, private hire days, or no arrivals for part of a day. These win over the weekly hours.
         </p>

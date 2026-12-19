@@ -51,5 +51,5 @@ export async function createVenue(formData: FormData): Promise<ActionResult> {
     },
   });
   revalidatePath("/admin/settings");
-  redirect(`/admin/${slug}/go-live`);
+  redirect(`/admin/settings?venue=${slug}`);
 }

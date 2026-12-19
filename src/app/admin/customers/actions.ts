@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { customerIdentity, eraseCustomerData, setCustomerProfile } from "@/lib/admin/customer-record";
 import { prisma } from "@/lib/db/client";
@@ -39,11 +40,10 @@ export async function eraseCustomer(formData: FormData): Promise<ActionResult> {
   if (!identity) return { error: "This customer has no email or phone to identify them by, nothing to erase." };
 
   await eraseCustomerData(identity);
-  // On success the scrubbed bookings resurface as "Deleted customer" rows
-  // (name nulled to that, no email/phone), which is the visible
-  // confirmation - the shared ActionResult has no success-message channel,
-  // so return nothing and let the refreshed list show the result.
+  // Erase is on the guest's own page, which no longer has a guest to show,
+  // so go back to the list, where their bookings now read "Deleted customer".
   revalidatePath("/admin/customers");
+  redirect("/admin/customers?erased=1");
 }
 
 /** Tags, allergies and private notes from the customer profile page, keyed by one of the guest's bookings. */

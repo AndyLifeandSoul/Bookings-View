@@ -1,4 +1,3 @@
-import { UserCog } from "lucide-react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
@@ -7,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CreateStaffForm } from "./create-staff-form";
 import { ToggleActiveButton, ResetPasswordButton, TurnOffTwoStepButton, UnlockButton, ExtraVenuesControl } from "./staff-row-actions";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -33,15 +33,10 @@ export default async function StaffAccountsPage() {
   const now = new Date();
 
   return (
-    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-soft-text)]">
-          <UserCog className="h-4.5 w-4.5" strokeWidth={2} />
-        </span>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Staff accounts</h1>
-      </div>
+    <div>
+      <SettingsHeader title="Team and logins" intro="Who can sign in, what they can do, and which venues they see. Owners see everything, managers run their venues, staff use the diary." help="team" />
 
-      <Card padded={false} className="mt-6 overflow-hidden">
+      <Card padded={false} className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
             <thead className="border-b border-zinc-100 text-xs uppercase tracking-wide text-zinc-500">

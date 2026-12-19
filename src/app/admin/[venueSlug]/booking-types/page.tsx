@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { SortableList, type SortableItem } from "@/components/sortable-list";
 import { DeleteBookingTypeButton } from "./delete-button";
 import { reorderBookingTypes } from "./actions";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -47,16 +48,12 @@ export default async function BookingTypesPage({ params }: { params: Promise<{ v
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-zinc-900">Booking types</h2>
-          <p className="mt-1 text-sm text-zinc-500">Drag to set the order customers see them in.</p>
-        </div>
+      <SettingsHeader title="Booking types" intro="What guests can book, like a table for food or a bottomless brunch. Drag to set the order guests see them in." help="booking-types">
         <Link href={`/admin/${venue.slug}/booking-types/new`} className={buttonStyles("primary", "sm")}>
           <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
           New booking type
         </Link>
-      </div>
+      </SettingsHeader>
 
       {bookingTypes.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-10 text-center">

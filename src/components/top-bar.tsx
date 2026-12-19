@@ -17,6 +17,7 @@ import {
   UserCog,
   MessageSquare,
   ShieldCheck,
+  Building,
   Menu,
   X,
   type LucideIcon,
@@ -42,6 +43,7 @@ const ICONS = {
   reports: BarChart3,
   guestlist: ListChecks,
   floor: LayoutGrid,
+  hq: Building,
 } satisfies Record<string, LucideIcon>;
 
 export type TopBarIconName = keyof typeof ICONS;

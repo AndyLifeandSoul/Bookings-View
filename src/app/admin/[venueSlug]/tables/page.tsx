@@ -12,6 +12,7 @@ import { SortableList } from "@/components/sortable-list";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import { TablesGrid, type GridTable } from "./tables-grid";
 import { DateFieldSelect } from "@/components/date-field-select";
+import { SettingsHeader, SubTabs } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -83,8 +84,12 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
 
   return (
     <div className="flex flex-col gap-10">
-      <section>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Areas</h2>
+      <div>
+        <SettingsHeader title="Tables and floor plan" intro="Your tables and how many they seat, so only free tables are offered to guests." help="tables" />
+        <SubTabs items={[{ href: `/admin/${venue.slug}/tables`, label: "Tables and areas" }, { href: `/admin/${venue.slug}/floor-plan`, label: "Floor plan" }]} active={`/admin/${venue.slug}/tables`} />
+      </div>
+      <section className="-mt-10">
+        <h3 className="text-base font-semibold tracking-tight text-zinc-900">Areas</h3>
 
         {areas.length > 0 && (
           <>
@@ -122,7 +127,7 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
       </section>
 
       <section>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Area closures</h2>
+        <h3 className="text-base font-semibold tracking-tight text-zinc-900">Area closures</h3>
         <p className="mt-1 text-sm text-zinc-500">
           Close every table in an area for a date range, e.g. the Terrace reserved for a private function, or an
           area shut for refurbishment. Bookings can still be offered as normal using any other area.
@@ -222,7 +227,7 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
 
       <section>
         <div>
-          <h2 className="text-base font-semibold tracking-tight text-zinc-900">Tables</h2>
+          <h3 className="text-base font-semibold tracking-tight text-zinc-900">Tables</h3>
           <p className="mt-1 text-sm text-zinc-500">
             Edit every table inline, drag the handle to reorder, then Save. Zone is the area used for fill priority.
           </p>
@@ -233,7 +238,7 @@ export default async function TablesPage({ params }: { params: Promise<{ venueSl
       </section>
 
       <section>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Table combinations</h2>
+        <h3 className="text-base font-semibold tracking-tight text-zinc-900">Table combinations</h3>
         <p className="mt-1 text-sm text-zinc-500">
           Sets of tables you push together for one booking. Define each combination you actually use, for example T1 + T2 for a six, and separately T1 + T2 + T3 for a ten. They can overlap, and a party is only ever seated on a combination you have defined here.
         </p>

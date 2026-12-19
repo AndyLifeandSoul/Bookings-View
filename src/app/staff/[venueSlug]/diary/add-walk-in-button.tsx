@@ -26,7 +26,10 @@ export function AddWalkInButton({
   dateStr,
   tables,
   bookingTypes,
+  renderTrigger,
 }: {
+  /** Draws the control that opens the walk-in form, for the diary's New menu. Defaults to a button. */
+  renderTrigger?: (open: () => void) => React.ReactNode;
   venueId: string;
   venueSlug: string;
   /** "YYYY-MM-DD", the diary date currently being viewed. */
@@ -107,10 +110,14 @@ export function AddWalkInButton({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={buttonStyles("secondary", "sm")}>
-        <UserPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
-        Add walk-in
-      </button>
+      {renderTrigger ? (
+        renderTrigger(() => setOpen(true))
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className={buttonStyles("secondary", "sm")}>
+          <UserPlus className="h-3.5 w-3.5" strokeWidth={2.25} />
+          Add walk-in
+        </button>
+      )}
 
       {open && (
         <div

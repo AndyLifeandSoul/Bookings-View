@@ -3,13 +3,21 @@ import { getDashboardStats } from "@/lib/admin/get-dashboard-stats";
 import { StatCard } from "@/components/ui/stat-card";
 import { Section, Card } from "@/components/ui/card";
 import { requireAdminScope } from "@/lib/admin/require-admin-venue";
+import Link from "next/link";
+import { venueReadiness } from "@/lib/admin/readiness";
+import { buttonStyles } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
 /** The admin app's default landing page (Home). Cross-venue stats, see get-dashboard-stats.ts for the exact "today"/"this week" definitions and why covers-per-type merges same-named types across venues. */
 export default async function AdminHomePage() {
-  const { scope } = await requireAdminScope();
+  const { scope, venues } = await requireAdminScope();
   const stats = await getDashboardStats(scope);
+  // Until a venue is taking bookings, Home leads with getting one ready.
+  const readiness = await Promise.all(venues.map(async (v) => ({ v, r: await venueReadiness(v.id) })));
+  const anyLive = readiness.some(({ r }) => r.live && r.items.every((i) => !i.required || i.done));
+  const first = readiness[0];
+  const firstLeft = first ? first.r.items.filter((i) => i.required && !i.done).length : 0;
 
   return (
     // The top-level /admin layout (unlike the venue-scoped [venueSlug]
@@ -22,6 +30,24 @@ export default async function AdminHomePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Home</h1>
         </div>
+
+        {!anyLive && (
+          <Card className="flex flex-wrap items-center justify-between gap-4 border-[var(--accent)]/30 bg-[var(--accent-soft)]/40">
+            <div>
+              <h2 className="text-base font-semibold text-zinc-900">{first ? `Let's get ${first.v.name} taking bookings` : "Let's add your first venue"}</h2>
+              <p className="mt-0.5 text-sm text-zinc-600">
+                {first
+                  ? firstLeft
+                    ? `${firstLeft} essential ${firstLeft === 1 ? "step" : "steps"} left. The checklist in Settings takes you through each one.`
+                    : "Everything's ready. Switch on online booking in Booking rules."
+                  : "Add a venue and the checklist will take you through the rest."}
+              </p>
+            </div>
+            <Link href={first ? `/admin/settings?venue=${first.v.slug}` : "/admin/settings/new-venue"} className={buttonStyles("primary", "sm")}>
+              {first ? "Open the checklist" : "Add a venue"}
+            </Link>
+          </Card>
+        )}
 
         <Section title="Today &amp; this week">
           <div className="animate-in-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

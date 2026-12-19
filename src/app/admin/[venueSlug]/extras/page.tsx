@@ -9,6 +9,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { createExtra, deleteExtra, updateExtra } from "./actions";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -144,12 +145,7 @@ export default async function ExtrasPage({ params }: { params: Promise<{ venueSl
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight text-zinc-900">Extras</h2>
-        <p className="mt-1 text-sm text-zinc-500">
-          Things guests can add when they book. They pay for them online at the same time, along with any deposit, and they show on the booking and the run sheet.
-        </p>
-      </div>
+      <SettingsHeader title="Extras" intro="Things guests can add when they book, like a bottle on arrival or a birthday cake. They're paid for online and show on the booking and run sheet." help="extras" />
 
       {extras.length === 0 ? (
         <Card className="flex flex-col items-center gap-2 py-8 text-center">

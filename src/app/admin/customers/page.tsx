@@ -4,7 +4,6 @@ import { getCustomers } from "@/lib/admin/get-customers";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { EraseCustomerButton } from "./erase-customer-button";
 import { DateSelect } from "@/components/date-select";
 import { requireAdminScope } from "@/lib/admin/require-admin-venue";
 
@@ -22,11 +21,12 @@ interface SearchParams {
   dateTo?: string;
   birthdayMonth?: string; // "" | "1".."12"
   q?: string;
+  erased?: string;
 }
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const { session, scope, venues } = await requireAdminScope();
+  const { scope, venues } = await requireAdminScope();
 
   const filters = {
     scope,
@@ -57,14 +57,25 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Customers</h1>
           <p className="mt-1 text-sm text-zinc-500">Every customer who has ever booked, across every venue, {customers.length} shown.</p>
         </div>
-        <Link
-          href={`/api/admin/customers-export${exportQuery ? `?${exportQuery}` : ""}`}
-          className={buttonStyles("primary", "sm")}
-        >
-          <Download className="h-3.5 w-3.5" strokeWidth={2.25} />
-          Export CSV
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/customers?marketing=yes" className={buttonStyles("secondary", "sm")}>
+            Marketing list
+          </Link>
+          <Link
+            href={`/api/admin/customers-export${exportQuery ? `?${exportQuery}` : ""}`}
+            className={buttonStyles("primary", "sm")}
+          >
+            <Download className="h-3.5 w-3.5" strokeWidth={2.25} />
+            Download CSV
+          </Link>
+        </div>
       </div>
+
+      {params.erased && (
+        <Card className="mt-6 border-emerald-200 bg-emerald-50/60">
+          <p className="text-sm text-emerald-900">The guest&apos;s details have been erased.</p>
+        </Card>
+      )}
 
       <Card className="mt-6">
         <form method="get" className="flex flex-wrap items-end gap-3">
@@ -140,7 +151,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   <th className="px-4 py-2.5">Bookings</th>
                   <th className="px-4 py-2.5">Last booking</th>
                   <th className="px-4 py-2.5">Marketing</th>
-                  <th className="px-4 py-2.5 text-right">Data</th>
                 </tr>
               </thead>
               <tbody>
@@ -163,9 +173,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                     <td className="px-4 py-3 text-zinc-600">{formatDate(c.lastBookingDate)}</td>
                     <td className="px-4 py-3">
                       <Badge variant={c.marketingOptIn ? "success" : "neutral"}>{c.marketingOptIn ? "Opted in" : "No"}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {session.role === "OWNER" && (c.email || c.phone) && <EraseCustomerButton email={c.email} phone={c.phone} name={c.name} bookingId={c.latestBookingId} />}
                     </td>
                   </tr>
                 ))}

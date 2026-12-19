@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { Plus, MessageCirclePlus, ArrowLeft, ArrowRight, List, CalendarOff, CalendarDays, Printer } from "lucide-react";
+import { LayoutGrid, ListChecks, ArrowLeft, ArrowRight, List, CalendarOff, CalendarDays, Printer } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { guestFlagsFor } from "@/lib/admin/guest-flags";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { getDayWindow } from "@/lib/staff/get-day-window";
 import { DiaryGrid, type DiaryBooking, type DiaryTable } from "./diary-grid";
 import { DiarySidebar } from "./diary-sidebar";
-import { AddWalkInButton } from "./add-walk-in-button";
+import { DiaryNewMenu } from "./new-menu";
 import { RefreshButton } from "./refresh-button";
 import { DateJump } from "./date-jump";
 import { DayPanel, type DiaryNoteView } from "./day-panel";
@@ -129,21 +129,19 @@ export default async function DiaryPage({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <RefreshButton />
-            <Link href={`/staff/${venue.slug}/bookings/new?date=${dateStr}`} className={buttonStyles("primary", "sm")}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
-              Add booking
-            </Link>
-            <AddWalkInButton
-              venueId={venue.id}
-              venueSlug={venue.slug}
-              dateStr={dateStr}
-              tables={diaryTables}
-              bookingTypes={bookingTypes}
-            />
-            <Link href={`/staff/${venue.slug}/enquiries/new?date=${dateStr}`} className={buttonStyles("secondary", "sm")}>
-              <MessageCirclePlus className="h-3.5 w-3.5" strokeWidth={2.25} />
-              Add enquiry
-            </Link>
+            <DiaryNewMenu walkIn={{ venueId: venue.id, venueSlug: venue.slug, dateStr, tables: diaryTables, bookingTypes }} />
+            {session.role !== "STAFF" && (
+              <>
+                <Link href={`/staff/${venue.slug}/floor`} className={buttonStyles("ghost", "sm")}>
+                  <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  Floor
+                </Link>
+                <Link href={`/staff/${venue.slug}/guest-list?date=${dateStr}`} className={buttonStyles("ghost", "sm")}>
+                  <ListChecks className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  Guest list
+                </Link>
+              </>
+            )}
             <Link href={`/staff/${venue.slug}/run-sheet?date=${dateStr}`} className={buttonStyles("ghost", "sm")}>
               <Printer className="h-3.5 w-3.5" strokeWidth={2.25} />
               Run sheet

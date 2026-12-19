@@ -41,6 +41,11 @@ export function VenueSwitcher({
 
   function handleChange(nextSlug: string) {
     if (nextSlug === currentSlug) return;
+    // The Settings home picks its venue with ?venue=.
+    if (pathname === "/admin/settings") {
+      router.push(`/admin/settings?venue=${nextSlug}`);
+      return;
+    }
     const segments = pathname.split("/"); // ["", root, venueSlug, section?, ...]
     const root = segments[1] || "admin";
     const section = segments[3];

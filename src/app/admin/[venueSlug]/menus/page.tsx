@@ -13,6 +13,7 @@ import { ModifierGroupCard } from "./modifier-group-card";
 import { ItemRow } from "./item-row";
 import { CollapsibleSection } from "./collapsible-section";
 import { createMenuCategory, createModifierGroup, createItem, reorderMenuCategories } from "./actions";
+import { SettingsHeader } from "@/components/settings-ui";
 
 export const dynamic = "force-dynamic";
 
@@ -59,8 +60,9 @@ export default async function MenusPage({ params }: { params: Promise<{ venueSlu
 
   return (
     <div className="flex flex-col gap-10">
+      <SettingsHeader title="Food and drink menus" intro="Menus guests choose from when a booking needs a pre-order. Build the dishes once, then use them on any menu." help="menus" />
       <CollapsibleSection
-        title="Pre-order menus"
+        title="Menus"
         action={
           <Link href={`/admin/${venue.slug}/menus/new`} className={buttonStyles("primary", "sm")}>
             <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />

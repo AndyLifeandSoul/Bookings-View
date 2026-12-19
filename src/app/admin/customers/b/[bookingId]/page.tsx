@@ -8,6 +8,7 @@ import { GuestPanel } from "@/components/guest-panel";
 import { Card } from "@/components/ui/card";
 import { updateCustomerProfile } from "../../actions";
 import { canUseVenue } from "@/lib/staff/venue-access";
+import { EraseCustomerButton } from "../../erase-customer-button";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,16 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
           showHistory={50}
         />
       </div>
+
+      {session.role === "OWNER" && (booking.customerEmail || booking.customerPhone) && (
+        <Card className="mt-8 flex flex-wrap items-center justify-between gap-3 border-red-100">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-900">Erase this guest</h2>
+            <p className="mt-0.5 text-sm text-zinc-500">If they ask you to delete their data. Their name, email and phone are removed from every booking. This can&apos;t be undone.</p>
+          </div>
+          <EraseCustomerButton email={booking.customerEmail} phone={booking.customerPhone} name={booking.customerName} bookingId={booking.id} />
+        </Card>
+      )}
     </div>
   );
 }

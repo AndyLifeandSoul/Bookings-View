@@ -906,8 +906,7 @@ export async function BookingDetailsBody({
                 </ActionForm>
               ) : (
                 <p className="text-sm text-zinc-500">
-                  {venue.name} has no Dojo payment account assigned yet, see Admin, so payment requests can&apos;t be
-                  raised from here.
+                  {venue.name} isn&apos;t set up to take card payments yet. An owner can connect it in Settings, Payments.
                 </p>
               )}
             </Card>
