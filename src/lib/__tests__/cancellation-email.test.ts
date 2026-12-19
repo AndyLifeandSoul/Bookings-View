@@ -36,4 +36,13 @@ describe("cancellation email when staff cancel", () => {
     expect(sent[0].text).toContain("Asked to cancel by phone");
     expect(sent[0].text).toContain("refunded");
   });
+
+  it("tells someone who only had an enquiry that it wasn't taken, not that a booking was cancelled", async () => {
+    sent.length = 0;
+    expect(await sendCancellationEmail("b1", { reason: "We're fully booked that night.", wasEnquiry: true })).toBe("sent");
+    expect(sent[0].subject).toBe("Your enquiry at DV8 for Friday 11 December");
+    expect(sent[0].text).not.toMatch(/cancelled/i);
+    expect(sent[0].text).toContain("isn't able to take it");
+    expect(sent[0].text).toContain("fully booked");
+  });
 });

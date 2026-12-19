@@ -21,6 +21,7 @@ export type OutboundKind =
   | "reminder"
   | "thank_you"
   | "cancellation"
+  | "enquiry_declined"
   | "change"
   | "payment"
   | "proposal"

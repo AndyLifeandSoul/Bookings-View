@@ -12,6 +12,7 @@ export type EmailKind =
   | "reminder"
   | "thank_you"
   | "cancellation"
+  | "enquiry_declined"
   | "change"
   | "payment"
   | "proposal"
@@ -26,6 +27,7 @@ export const EMAIL_KIND_LABEL: Record<EmailKind, string> = {
   reminder: "Reminder",
   thank_you: "Thank you",
   cancellation: "Cancellation",
+  enquiry_declined: "Enquiry declined",
   change: "Booking updated",
   payment: "Payment",
   proposal: "Proposal",

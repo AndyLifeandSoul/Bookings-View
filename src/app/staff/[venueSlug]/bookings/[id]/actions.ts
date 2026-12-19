@@ -170,7 +170,7 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
 
   let emailProblem: string | null = null;
   if (status === "CANCELLED" && before.status !== "CANCELLED" && customerEmail) {
-    const sent = await sendCancellationEmail(id);
+    const sent = await sendCancellationEmail(id, { wasEnquiry: before.status === "ENQUIRY" });
     if (sent === "failed") emailProblem = "Saved and cancelled, but the cancellation email didn't send.";
   }
   if (confirmingEnquiry) {
@@ -273,7 +273,7 @@ export async function cancelBookingAction(formData: FormData): Promise<ActionRes
 
   let emailNote = "";
   if (notify && booking.customerEmail) {
-    const sent = await sendCancellationEmail(id, { reason, refunded: refund && !refundNote.includes("failed") });
+    const sent = await sendCancellationEmail(id, { reason, refunded: refund && !refundNote.includes("failed"), wasEnquiry: booking.status === "ENQUIRY" });
     if (sent === "failed") emailNote = " The cancellation email didn't send.";
   }
 

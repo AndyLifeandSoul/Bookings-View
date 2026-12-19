@@ -14,7 +14,12 @@ import { clock } from "@/lib/time/clock";
  */
 export async function sendCancellationEmail(
   bookingId: string,
-  opts: { reason?: string | null; refunded?: boolean } = {},
+  /**
+   * wasEnquiry: the guest only ever had an enquiry, never a confirmed
+   * booking, so they get "we can't take your enquiry" rather than "your
+   * booking is cancelled" (which confused people).
+   */
+  opts: { reason?: string | null; refunded?: boolean; wasEnquiry?: boolean } = {},
 ): Promise<"sent" | "skipped" | "failed"> {
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
@@ -38,21 +43,35 @@ export async function sendCancellationEmail(
     email: booking.venue.email,
   };
   const dateLabel = booking.date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  const rendered = renderVenueEmail(brand, {
-    heading: "Your booking has been cancelled",
-    intro: [
-      `Hi ${booking.customerName},`,
-      `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${clock(booking.startTime)} has been cancelled.${opts.reason ? ` ${opts.reason}` : ""}`,
-      ...(opts.refunded ? ["Anything you paid has been refunded to your card and should arrive within 5 to 10 working days."] : []),
-    ],
-    outro: ["Reply to this email if you have any questions."],
-  });
-  const subject = `Your booking${booking.bookingRef ? ` ${booking.bookingRef}` : ""} at ${booking.venue.name} is cancelled`;
+  const refundLine = opts.refunded ? ["Anything you paid has been refunded to your card and should arrive within 5 to 10 working days."] : [];
+  const rendered = opts.wasEnquiry
+    ? renderVenueEmail(brand, {
+        heading: "About your enquiry",
+        intro: [
+          `Hi ${booking.customerName},`,
+          `Thanks for your enquiry about ${dateLabel} at ${clock(booking.startTime)}. We're sorry, but ${booking.venue.name} isn't able to take it this time.${opts.reason ? ` ${opts.reason}` : ""}`,
+          "Nothing was booked, so there's nothing for you to cancel.",
+          ...refundLine,
+        ],
+        outro: ["If another date would work, just reply to this email and we'll see what we can do."],
+      })
+    : renderVenueEmail(brand, {
+        heading: "Your booking has been cancelled",
+        intro: [
+          `Hi ${booking.customerName},`,
+          `We're sorry, your booking at ${booking.venue.name} on ${dateLabel} at ${clock(booking.startTime)} has been cancelled.${opts.reason ? ` ${opts.reason}` : ""}`,
+          ...refundLine,
+        ],
+        outro: ["Reply to this email if you have any questions."],
+      });
+  const subject = opts.wasEnquiry
+    ? `Your enquiry at ${booking.venue.name} for ${dateLabel}`
+    : `Your booking${booking.bookingRef ? ` ${booking.bookingRef}` : ""} at ${booking.venue.name} is cancelled`;
   const res = await sendVenueMail({ bookingId: booking.id, mailbox: booking.venue.email, to: booking.customerEmail, subject, text: rendered.text, html: rendered.html });
   if (!res.ok) {
     console.error(`[cancellation-email] ${booking.id} not sent: ${res.error}`);
     return "failed";
   }
-  await logOutboundEmail(booking.id, subject, rendered.text, "cancellation");
+  await logOutboundEmail(booking.id, subject, rendered.text, opts.wasEnquiry ? "enquiry_declined" : "cancellation");
   return "sent";
 }
