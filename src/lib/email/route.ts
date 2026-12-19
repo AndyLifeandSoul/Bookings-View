@@ -6,10 +6,11 @@ import { customerReplyAddress, ensureReplyTokens, venueReplyAddress } from "./re
  * Which way an email goes out.
  *
  * - "ses": BookMeIn's own email (Amazon SES), from bookings@bookmein.now
- *   under the venue's name. The default for every company. Guest emails
- *   about a booking carry Reply-To c-<token> and venue alerts about a
- *   booking carry Reply-To v-<token>, so replies are relayed (and logged on
- *   the booking) without either side seeing the other's address.
+ *   under the venue's name. The default for every company. With the relay
+ *   on (SES_RELAY=on), guest emails about a booking carry Reply-To
+ *   c-<token> and venue alerts carry Reply-To v-<token>, so replies are
+ *   relayed (and logged on the booking) without either side seeing the
+ *   other's address. Without it, Reply-To is the venue's own email.
  * - "own": the company's own Microsoft 365, sending as the venue's mailbox.
  *   Only when the company is switched to it (Company.ownMicrosoft365, set
  *   from /hq), which is how a company is moved back off SES.
@@ -49,8 +50,11 @@ export async function mailRoute(params: {
     return venue.company.ownMicrosoft365 && (venue.email || mailbox) ? { kind: "own" } : { kind: "none" };
   }
 
+  // Replies go straight to the venue's own inbox (and the Messages tab via
+  // the inbox check) until the relay is switched on with SES_RELAY=on, which
+  // needs the reply domain's receiving set up in AWS first.
   let replyTo: string | null = venue.email || null;
-  if (aboutBooking) {
+  if (aboutBooking && process.env.SES_RELAY === "on") {
     const tokens = await ensureReplyTokens(aboutBooking);
     if (tokens) replyTo = params.venueAlertFor ? venueReplyAddress(tokens.venue) : customerReplyAddress(tokens.customer);
   }
