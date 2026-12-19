@@ -493,8 +493,14 @@ export async function BookingDetailsBody({
                 </div>
 
                 {/* Stays in view at the bottom of the panel while the form is on screen, so Save is always reachable. */}
-                <div className="sticky bottom-0 z-10 -mx-5 border-t border-zinc-100 bg-white/95 px-5 py-3 backdrop-blur">
+                <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-zinc-100 bg-white/95 px-5 py-3 backdrop-blur">
                   <SubmitButton label="Save changes" pendingLabel="Saving…" className={buttonStyles("primary", "md")} />
+                  {booking.status === "CONFIRMED" && booking.customerEmail && (
+                    <label className="flex items-center gap-2 text-sm text-zinc-700">
+                      <input type="checkbox" name="emailGuest" defaultChecked className="h-4 w-4 rounded border-zinc-300" />
+                      Email the guest the new details if the date, time or party size changes
+                    </label>
+                  )}
                 </div>
               </ActionForm>
 

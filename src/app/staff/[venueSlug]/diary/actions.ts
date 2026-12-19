@@ -13,6 +13,7 @@ import { canUseVenue } from "@/lib/staff/venue-access";
 import { NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
 import { nightTime } from "@/lib/bookings/night-time";
 import { withVenueDayLock } from "@/lib/bookings/venue-day-lock";
+import { sendBookingUpdateEmail } from "@/lib/email/send-booking-update";
 
 export interface MoveResult {
   ok: boolean;
@@ -139,6 +140,9 @@ export async function moveBookingTable(params: {
       .join(", ")
       .replace(/^./, (c) => c.toUpperCase()),
   });
+  // Dragged to a new time: the guest gets the new details (a confirmed
+  // booking with an email only). A table-only move changes nothing they see.
+  if (startTime !== booking.startTime) await sendBookingUpdateEmail(bookingId);
 
   revalidatePath(`/staff/${venueSlug}/diary`);
   return { ok: true };

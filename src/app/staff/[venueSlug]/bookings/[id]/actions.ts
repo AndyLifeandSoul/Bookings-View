@@ -24,6 +24,7 @@ import { bookingMoneyAction } from "@/lib/payments/remote-money";
 import { guestEmailsHandledElsewhere } from "@/lib/email/other-system";
 import { sendStaffConfirmation } from "@/lib/email/send-booking-confirmation";
 import { sendCancellationEmail } from "@/lib/email/send-cancellation";
+import { sendBookingUpdateEmail } from "@/lib/email/send-booking-update";
 import { clock } from "@/lib/time/clock";
 import { canUseVenue } from "@/lib/staff/venue-access";
 import { ACTED_BY_FIELD, NAME_NEEDED, actorLabel } from "@/lib/staff/actor";
@@ -172,6 +173,14 @@ export async function updateBookingDetails(formData: FormData): Promise<ActionRe
   if (status === "CANCELLED" && before.status !== "CANCELLED" && customerEmail) {
     const sent = await sendCancellationEmail(id, { wasEnquiry: before.status === "ENQUIRY" });
     if (sent === "failed") emailProblem = "Saved and cancelled, but the cancellation email didn't send.";
+  }
+  // A confirmed booking moved to another date or time, or with a different
+  // party size: the guest gets the new details, unless staff unticked
+  // "Email the guest the new details" (a quiet fix).
+  const guestFacingChange = moved || partySize !== before.partySize;
+  if (guestFacingChange && before.status === "CONFIRMED" && status === "CONFIRMED" && customerEmail && formData.get("emailGuest") === "on") {
+    const sent = await sendBookingUpdateEmail(id);
+    if (sent === "failed") emailProblem = "Saved, but the email with the new details didn't send. Try Email confirmation above.";
   }
   if (confirmingEnquiry) {
     await logBookingEvent({ bookingId: id, actor, kind: "confirmed", detail: "Enquiry confirmed as a booking" });
