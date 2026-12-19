@@ -13,7 +13,8 @@ import { customerReplyAddress, ensureReplyTokens, venueReplyAddress } from "./re
  *   other's address. Without it, Reply-To is the venue's own email.
  * - "own": the company's own Microsoft 365, sending as the venue's mailbox.
  *   Only when the company is switched to it (Company.ownMicrosoft365, set
- *   from /hq), which is how a company is moved back off SES.
+ *   from /hq, or OWN_MICROSOFT_365_COMPANIES), which is how a company is
+ *   moved back off SES.
  * - "none": nothing set up, so nothing is sent.
  *
  * The same file lives in both repos (lifeandsoul-bookings and
@@ -33,7 +34,7 @@ export async function mailRoute(params: {
 }): Promise<MailRoute> {
   const mailbox = params.mailbox.trim();
   const aboutBooking = params.bookingId || params.venueAlertFor || null;
-  const venueSelect = { name: true, email: true, company: { select: { ownMicrosoft365: true } } } as const;
+  const venueSelect = { name: true, email: true, company: { select: { id: true, ownMicrosoft365: true } } } as const;
   const venue = aboutBooking
     ? (await prisma.booking.findUnique({ where: { id: aboutBooking }, select: { venue: { select: venueSelect } } }))?.venue
     : mailbox
@@ -46,8 +47,12 @@ export async function mailRoute(params: {
     return mailbox ? { kind: "own" } : { kind: "none" };
   }
 
-  if (venue.company.ownMicrosoft365 || !sesConfigured()) {
-    return venue.company.ownMicrosoft365 && (venue.email || mailbox) ? { kind: "own" } : { kind: "none" };
+  // The emergency way back, without /hq: company ids listed in
+  // OWN_MICROSOFT_365_COMPANIES (comma-separated) use their own Microsoft 365.
+  const forcedOwn = (process.env.OWN_MICROSOFT_365_COMPANIES ?? "").split(",").map((s) => s.trim()).includes(venue.company.id);
+  const own = venue.company.ownMicrosoft365 || forcedOwn;
+  if (own || !sesConfigured()) {
+    return own && (venue.email || mailbox) ? { kind: "own" } : { kind: "none" };
   }
 
   // Replies go straight to the venue's own inbox (and the Messages tab via
