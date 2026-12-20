@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
-import { topicLabel } from "@/lib/support/hours";
+import { replyByLabel, topicLabel, URGENCIES } from "@/lib/support/hours";
 import { Conversation } from "@/components/support/conversation";
 import { MessageForm } from "@/components/support/message-form";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -55,6 +55,12 @@ export default async function HqThread({ params }: { params: Promise<{ id: strin
           </Link>
           {thread.venueName && ` · ${thread.venueName}`} · {thread.requesterName} ({thread.requesterEmail}) · {thread.kind === "CHAT" ? "Live chat" : topicLabel(thread.topic)}
         </p>
+        {thread.urgency && (
+          <p className={`mt-1 text-sm font-medium ${thread.urgency === "TRADING" ? "text-red-700" : "text-amber-700"}`}>
+            {URGENCIES.find((u) => u.key === thread.urgency)?.label}
+            {thread.replyBy && thread.status === "OPEN" && `. We said we'd reply by ${replyByLabel(thread.replyBy, new Date())}.`}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-2">
           {statusButton("OPEN", "Open")}
           {statusButton("WAITING", "Waiting on venue")}

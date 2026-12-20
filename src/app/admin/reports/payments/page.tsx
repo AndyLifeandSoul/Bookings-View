@@ -121,7 +121,7 @@ export default async function PaymentsLedgerPage({
   const accentChip = (on: boolean) => `rounded-full px-3 py-1 text-sm font-medium ${on ? "bg-[var(--accent)] text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-zinc-50"}`;
 
   return (
-    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Reports</h1>

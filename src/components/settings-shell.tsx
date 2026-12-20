@@ -27,7 +27,7 @@ export function SettingsShell({
   return (
     <>
       <div className="border-b border-zinc-200 bg-white/80 px-4 py-4 backdrop-blur sm:px-8">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-[120rem] flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-1.5">
             <Link href={slug ? `/admin/settings?venue=${slug}` : "/admin/settings"} className="text-sm text-zinc-500 transition-colors hover:text-zinc-800">
               Settings
@@ -39,7 +39,7 @@ export function SettingsShell({
         </div>
       </div>
       <div className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
-        <div className="mx-auto flex max-w-7xl gap-10">
+        <div className="mx-auto flex max-w-[120rem] gap-10">
           <aside className="hidden w-56 shrink-0 lg:block">
             <div className="sticky top-[calc(var(--topbar-h,56px)+24px)]">
               <SettingsSidebar slug={slug} role={role} />

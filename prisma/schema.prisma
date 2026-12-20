@@ -2325,6 +2325,10 @@ model SupportThread {
   topic          String
   subject        String
   status         String           @default("OPEN")
+  /// How much it's stopping them: TRADING, TODAY or WHENEVER (requests only).
+  urgency        String?
+  /// When we've told them to expect a reply, from the urgency and support hours.
+  replyBy        DateTime?
   lastMessageAt  DateTime         @default(now())
   hqReadAt       DateTime?
   staffReadAt    DateTime?
@@ -2417,4 +2421,14 @@ model WebsiteEnquiry {
   createdAt     DateTime  @default(now())
 
   @@index([createdAt])
+}
+
+/// How each guide article is doing: how often it's read, and how often
+/// "Did this solve it?" got a yes or a no. Shared by every company.
+model HelpStat {
+  slug       String   @id
+  views      Int      @default(0)
+  helpful    Int      @default(0)
+  notHelpful Int      @default(0)
+  updatedAt  DateTime @updatedAt
 }

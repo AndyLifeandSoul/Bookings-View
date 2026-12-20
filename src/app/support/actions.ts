@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { sniffImageType } from "@/lib/images/sniff";
-import { chatAvailable, hqWatching, TOPICS } from "@/lib/support/hours";
+import { hqWatching, replyByFor, TOPICS, URGENCIES, type Urgency } from "@/lib/support/hours";
 import { emailHq } from "@/lib/support/notify";
 import { threadForSession } from "@/lib/support/threads";
 import { canUseVenue } from "@/lib/staff/venue-access";
@@ -46,6 +46,11 @@ export async function sendSupportRequest(formData: FormData): Promise<ActionResu
   const shot = await screenshot(formData);
   if ("error" in shot) return shot;
   const venue = await venueFor(s, String(formData.get("venue") ?? ""));
+  const urgency = (URGENCIES.some((u) => u.key === formData.get("urgency")) ? formData.get("urgency") : "TODAY") as Urgency;
+  const replyBy = replyByFor(urgency, new Date());
+  const article = String(formData.get("article") ?? "").slice(0, 60);
+  const page = String(formData.get("page") ?? "").slice(0, 200);
+  const context = [article && `Read first: /help/${article}`, page && `Was on: ${page}`].filter(Boolean).join("\n");
 
   const thread = await prisma.supportThread.create({
     data: {
@@ -56,45 +61,21 @@ export async function sendSupportRequest(formData: FormData): Promise<ActionResu
       requesterEmail: s.email,
       kind: "REQUEST",
       topic,
+      urgency,
+      replyBy,
       subject,
       staffReadAt: new Date(),
-      messages: { create: { companyId: s.companyId, authorName: s.name, body, ...shot } },
+      messages: { create: { companyId: s.companyId, authorName: s.name, body: context ? `${body}\n\n${context}` : body, ...shot } },
     },
     select: { id: true, company: { select: { name: true } } },
   });
-  await emailHq({ id: thread.id, kind: "REQUEST", topic, subject, requesterName: s.name, requesterEmail: s.email, companyName: thread.company.name, venueName: venue?.name ?? s.venueName }, body, "new");
+  const urgencyLabel = URGENCIES.find((u) => u.key === urgency)?.label;
+  await emailHq(
+    { id: thread.id, kind: "REQUEST", topic, subject: urgency === "TRADING" ? `URGENT: ${subject}` : subject, requesterName: s.name, requesterEmail: s.email, companyName: thread.company.name, venueName: venue?.name ?? s.venueName },
+    `${urgencyLabel}. Promised a reply by ${replyBy.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" })}.\n\n${body}${context ? `\n\n${context}` : ""}`,
+    "new",
+  );
   redirect(`/support/${thread.id}?sent=1`);
-}
-
-/** Starts a live chat, if HQ is online and it's within chat hours. */
-export async function startChat(formData: FormData): Promise<ActionResult> {
-  const s = await session();
-  const body = String(formData.get("message") ?? "").trim().slice(0, 4000);
-  if (!body) return { error: "Type your question first." };
-  const settings = await asSystem("support", () => prisma.hqSetting.findUnique({ where: { id: "hq" } }));
-  const now = new Date();
-  if (!chatAvailable(settings?.chatOnline ?? false, now)) return { error: "Chat has just closed. Send it as a request instead and we'll email you back." };
-  const venue = await venueFor(s, String(formData.get("venue") ?? ""));
-  const subject = body.length > 80 ? `${body.slice(0, 77)}...` : body;
-  const thread = await prisma.supportThread.create({
-    data: {
-      companyId: s.companyId,
-      venueId: venue?.id ?? s.venueId,
-      staffUserId: s.staffUserId,
-      requesterName: s.name,
-      requesterEmail: s.email,
-      kind: "CHAT",
-      topic: "QUESTION",
-      subject,
-      staffReadAt: now,
-      messages: { create: { companyId: s.companyId, authorName: s.name, body } },
-    },
-    select: { id: true, company: { select: { name: true } } },
-  });
-  if (!hqWatching(settings?.hqSeenAt ?? null, now)) {
-    await emailHq({ id: thread.id, kind: "CHAT", topic: "QUESTION", subject, requesterName: s.name, requesterEmail: s.email, companyName: thread.company.name, venueName: venue?.name ?? s.venueName }, body, "chat");
-  }
-  redirect(`/support/${thread.id}`);
 }
 
 /** A message in an existing conversation. Reopens it if it was waiting or resolved. */

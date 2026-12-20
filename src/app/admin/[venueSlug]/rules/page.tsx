@@ -4,7 +4,7 @@ import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonStyles } from "@/components/ui/button";
-import { SettingsHeader, Block, Field, SaveBar, inputClass as input } from "@/components/settings-ui";
+import { SettingsHeader, Block, Field, SaveBar, formGrid, inputClass as input } from "@/components/settings-ui";
 import { updateVenueDetails } from "../details/actions";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function BookingRulesPage({ params }: { params: Promise<{ v
         intro="Rules for the whole venue. Anything for one kind of booking, like party sizes or deposits, is set on that booking type."
         help="booking-rules"
       />
-      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className="flex flex-col gap-5">
+      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className={formGrid}>
         <input type="hidden" name="venueId" value={venue.id} />
         <input type="hidden" name="section" value="rules" />
 

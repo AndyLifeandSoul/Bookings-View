@@ -51,7 +51,7 @@ export function ModalOverlay({ children }: { children: React.ReactNode }) {
       <div
         role="dialog"
         aria-modal="true"
-        className="animate-in relative flex h-full max-h-dvh min-h-0 w-full max-w-3xl flex-col overflow-y-auto overscroll-contain bg-[var(--background)] px-4 py-8 shadow-2xl [-webkit-overflow-scrolling:touch] sm:px-8"
+        className="animate-in relative flex h-full max-h-dvh min-h-0 w-full max-w-3xl xl:max-w-[88rem] flex-col overflow-y-auto overscroll-contain bg-[var(--background)] px-4 py-8 shadow-2xl [-webkit-overflow-scrolling:touch] sm:px-8"
       >
         {children}
       </div>

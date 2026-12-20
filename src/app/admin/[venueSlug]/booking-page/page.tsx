@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { SettingsHeader, Block, Field, SaveBar, inputClass as input } from "@/components/settings-ui";
+import { SettingsHeader, Block, Field, SaveBar, formGrid, inputClass as input } from "@/components/settings-ui";
 import { updateVenueDetails } from "../details/actions";
 
 export const dynamic = "force-dynamic";
@@ -118,10 +118,10 @@ export default async function BookingPageSettings({ params }: { params: Promise<
         </Card>
       </section>
 
-      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className="flex flex-col gap-5">
+      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className={formGrid}>
         <input type="hidden" name="venueId" value={venue.id} />
         <input type="hidden" name="section" value="tracking" />
-        <Block title="Analytics" note="Optional. Your booking page reports visits and completed bookings to your own accounts.">
+        <Block wide title="Analytics" note="Optional. Your booking page reports visits and completed bookings to your own accounts.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Google Analytics 4 ID" note="Looks like G-XXXXXXX.">
               <input type="text" name="ga4MeasurementId" defaultValue={venue.ga4MeasurementId ?? ""} placeholder="G-XXXXXXXXXX" className={`${input} font-mono uppercase`} />

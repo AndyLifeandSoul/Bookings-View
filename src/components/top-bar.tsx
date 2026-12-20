@@ -2,7 +2,8 @@
 
 import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { captureCurrentPage } from "@/components/support/page-shot";
 import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
@@ -88,6 +89,7 @@ export function TopBar({
   rightExtra?: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
 
   const exactHit = navItems.find((item) => item.exact && pathname === item.href);
   const prefixHit = !exactHit
@@ -95,7 +97,9 @@ export function TopBar({
         .filter((item) => !item.exact && (pathname === item.href || pathname.startsWith(`${item.href}/`)))
         .sort((a, b) => b.href.length - a.href.length)[0]
     : undefined;
-  const fallbackHit = !exactHit && !prefixHit ? navItems.find((item) => item.fallback) : undefined;
+  // Help and support have their own button, so no tab lights up there.
+  const ownSection = pathname.startsWith("/help") || pathname.startsWith("/support");
+  const fallbackHit = !exactHit && !prefixHit && !ownSection ? navItems.find((item) => item.fallback) : undefined;
   const activeHref = (exactHit ?? prefixHit ?? fallbackHit)?.href;
 
   // Publishes the bar's height (it wraps to two lines on narrower screens)
@@ -166,7 +170,13 @@ export function TopBar({
         <div className={`flex flex-wrap items-center gap-4 border-t border-zinc-800 pt-3 ${bp.account}`}>
           {rightExtra}
           <Link
-            href="/support"
+            href="/help"
+            onClick={(e) => {
+              // Keep a picture of this page for a request, then go to Help.
+              if (e.metaKey || e.ctrlKey || pathname.startsWith("/help") || pathname.startsWith("/support")) return;
+              e.preventDefault();
+              captureCurrentPage().finally(() => router.push("/help"));
+            }}
             className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors ${pathname.startsWith("/support") || pathname.startsWith("/help") ? "bg-white/10 text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`}
           >
             <LifeBuoy className="h-4 w-4" strokeWidth={2} />

@@ -25,13 +25,41 @@ export interface HelpArticle {
   /** Where it lives in the app. */
   openHref?: string;
   openLabel?: string;
+  /** Other articles to read next. */
+  related?: string[];
+  /** When the article was last checked against the app, YYYY-MM-DD. */
+  updated?: string;
 }
 
-export const HELP_GROUPS = ["Getting started", "Running service", "Your venue", "Bookings", "Guests and selling", "Getting bookings", "Your business"];
+export const GUIDE_UPDATED = "2026-12-20";
+
+export const HELP_GROUPS: { name: string; slug: string; blurb: string }[] = [
+  { name: "Getting started", slug: "getting-started", blurb: "First steps, going live, getting help" },
+  { name: "Running service", slug: "running-service", blurb: "Diary, bookings, enquiries, the door" },
+  { name: "Your venue", slug: "your-venue", blurb: "Profile, hours, tables, floor plan" },
+  { name: "Bookings", slug: "bookings", blurb: "Booking types, rules, payments" },
+  { name: "Guests and selling", slug: "guests-and-selling", blurb: "Emails, menus, extras, offers, customers" },
+  { name: "Getting bookings", slug: "getting-bookings", blurb: "Booking page, website, importing" },
+  { name: "Your business", slug: "your-business", blurb: "Reports, team, venues" },
+];
+
+/** Who can use what an article describes. */
+export function whoCanDo(a: HelpArticle): { role: string; can: boolean }[] {
+  const level = a.audience ?? "everyone";
+  return [
+    { role: "Owner", can: true },
+    { role: "Manager", can: level !== "owners" },
+    { role: "Staff", can: level === "everyone" },
+  ];
+}
+
+export const groupSlug = (name: string) => HELP_GROUPS.find((g) => g.name === name)?.slug ?? "";
+export const sectionId = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 export const HELP_ARTICLES: HelpArticle[] = [
   {
     slug: "getting-started",
+    related: ["support", "booking-types", "booking-rules"],
     title: "Getting started",
     group: "Getting started",
     summary: "From a new login to taking your first online booking.",
@@ -42,7 +70,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "The checklist",
         body: [
-          "Open Settings. Until your venue is taking bookings, a checklist sits at the top showing what's left. Each line opens the page that sorts it.",
+          "Open Settings. Until your venue is taking bookings, a checklist sits at the top showing what's left (1). Each line opens the page that sorts it, and so does each tile underneath (2).",
           "- Contact details: the email and address guests see.",
           "- Opening hours: booking times come from these.",
           "- Tables: so only free tables are offered.",
@@ -51,7 +79,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
           "- Card payments, if anything you offer takes a deposit or payment.",
         ],
         image: "settings-home",
-        caption: "Settings, with the checklist on top and every setting as a tile underneath.",
+        caption: "Settings: the checklist (1), and every setting as a tile (2).",
       },
       {
         heading: "Going live",
@@ -71,6 +99,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "support",
+    related: ["getting-started"],
     title: "Getting help",
     group: "Getting started",
     summary: "Chat with us, send a request, and follow the reply.",
@@ -80,15 +109,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Chat",
         body: [
-          "Online chat is available Monday to Friday, 10:30am to 3:30pm. When we're online you'll see a green dot: type your question and press Start chat. Keep the page open and replies appear by themselves.",
-          "If you close the page, we email you when we reply.",
+          "Online chat is available Monday to Friday, 10:30am to 3:30pm. When we're online, Chat with us appears in the bottom right corner of every page with a green dot. Type your question there; replies appear in the same box.",
+          "If you close it, we email you when we reply, and the box shows a count of new replies.",
         ],
-        image: "support",
       },
       {
         heading: "Requests",
         body: [
-          "Any other time, or for anything that needs looking into, send a request. Pick what it's about, which venue, and tell us what happened. A screenshot helps a lot.",
+          "Start with the guide: search for what you're stuck on. If an article doesn't answer it, press No under Did this solve it? and you can send us a request. Say how urgent it is and we'll tell you when to expect a reply. A screenshot of the page you were on is attached for you if you want it.",
           "Email support is provided 7 days a week, 8am to 5pm. Our reply comes by email and appears under Your conversations.",
         ],
         example: "Subject: Brunch not showing on Saturdays. Tell us more: Since this morning guests can't pick Saturday for bottomless brunch. Other days are fine.",
@@ -97,6 +125,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "diary",
+    related: ["taking-bookings", "booking-details", "floor-and-door"],
     title: "The diary",
     group: "Running service",
     summary: "Every table and booking for the day, live.",
@@ -107,7 +136,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: "Reading it",
         body: [
           "Tables run down the side, grouped by area, and time runs across. Each booking is a block across the tables and time it has. A red line shows the time now, and shaded areas are times you're closed or not taking arrivals.",
-          "Colours tell you where each booking is: booked, checked in or finished. Use 1 hr, 4 hrs or Full day to zoom.",
+          "Colours tell you where each booking is (2): booked, checked in or finished. Use 1 hr, 4 hrs or Full day to zoom (3).",
         ],
         image: "diary",
       },
@@ -122,7 +151,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: "The day's notes and the toolbar",
         body: [
           "Shift notes at the top are for whoever's on, like live music tonight. They print on the run sheet.",
-          "- New: add a booking, a walk-in or an enquiry.",
+          "- New (1): add a booking, a walk-in or an enquiry.",
           "- Floor and Guest list: the room plan and the door list for the day.",
           "- Run sheet: a printable list of the day.",
           "- List view: the same day as a list.",
@@ -132,6 +161,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "taking-bookings",
+    related: ["diary", "enquiries", "booking-details"],
     title: "Taking bookings, walk-ins and enquiries",
     group: "Running service",
     summary: "Adding bookings by phone or at the door.",
@@ -158,6 +188,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "booking-details",
+    related: ["diary", "payments", "messages"],
     title: "A booking's page",
     group: "Running service",
     summary: "Changing a booking, payments, messages and history.",
@@ -165,14 +196,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Changing it",
         body: [
-          "Open a booking from the diary or Bookings. Change what you need and press Save. If the date, time or party size changes, the tick box to email the guest the new details is on by default.",
+          "Open a booking from the diary or Bookings. Change what you need and press Save changes (1). If the date, time or party size changes, the tick box beside it emails the guest the new details. It's on by default.",
         ],
         image: "booking",
       },
       {
         heading: "Payments",
         body: [
-          "Request a payment sends the guest a secure link, for a deposit or a top-up. When they pay, the booking shows it straight away and the guest gets a receipt.",
+          "Request a payment (2) sends the guest a secure link, for a deposit or a top-up. When they pay, the booking shows it straight away and the guest gets a receipt.",
           "Payments go straight to your own card payment account.",
         ],
         example: "A table of 8 adds a birthday cake on the day before: Request a payment for £25 and they pay from their phone.",
@@ -185,6 +216,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "enquiries",
+    related: ["taking-bookings", "booking-types"],
     title: "Enquiries",
     group: "Running service",
     summary: "Bookings that need a person: big groups, parties and private hire.",
@@ -210,6 +242,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "messages",
+    related: ["booking-details", "emails"],
     title: "Messages",
     group: "Running service",
     summary: "Replies from guests, on the booking they're about.",
@@ -221,12 +254,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
         body: [
           "When a guest replies to any email about their booking, it lands on that booking and in Messages, with a count in the top bar. Answer from the booking and they get it by email.",
         ],
-        image: "messages",
       },
     ],
   },
   {
     slug: "floor-and-door",
+    related: ["diary", "tables"],
     title: "Floor, guest list and run sheet",
     group: "Running service",
     summary: "The room, the door and the printout for service.",
@@ -238,6 +271,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "venue-profile",
+    related: ["booking-page", "emails"],
     title: "Venue profile",
     group: "Your venue",
     summary: "Your contact details and how your booking page and emails look.",
@@ -245,13 +279,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: "Contact details",
-        body: ["Your venue's name, address, phone and email show on your booking page and in every guest email. Guest replies come to the email address."],
+        body: ["Your venue's name, address, phone and email (1) show on your booking page and in every guest email. Guest replies come to the email address."],
         image: "venue-profile",
       },
       {
         heading: "Look and feel",
         body: [
-          "Upload your logo and pick your colour, and they're used on your booking page and in emails. A wide header photo goes across the top of the booking page: drag to frame it and use the preview to check.",
+          "Upload your logo and pick your colour (2), and they're used on your booking page and in emails. A wide header photo goes across the top of the booking page: drag to frame it and use the preview to check.",
           "The tagline is one line under your name, like Neighbourhood kitchen and cocktail bar.",
         ],
       },
@@ -260,6 +294,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "hours",
+    related: ["booking-types", "tables"],
     title: "Hours and closures",
     group: "Your venue",
     summary: "When you're open, and the days that are different.",
@@ -267,13 +302,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: "Every week",
-        body: ["Set opening and closing times for each day. Booking times come from these. A day can also be private hire only, so only private hire booking types can be booked."],
+        body: ["Set opening and closing times for each day (1). Booking times come from these. A day can also be private hire only, so only private hire booking types can be booked."],
         image: "hours",
       },
       {
         heading: "Special dates",
         body: [
-          "For a day or a run of days that's different: closed, different hours, private hire only, or no arrivals for part of the day. Special dates win over the weekly hours.",
+          "For a day or a run of days that's different (2): closed, different hours, private hire only, or no arrivals for part of the day. Special dates win over the weekly hours.",
         ],
         example: "Christmas Eve 12:00 to 16:00. Boxing Day closed. A Friday with no arrivals 19:00 to 20:00 while a band sets up.",
       },
@@ -281,6 +316,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "tables",
+    related: ["floor-and-door", "booking-types"],
     title: "Tables and floor plan",
     group: "Your venue",
     summary: "Your tables, areas, and the plan of the room.",
@@ -289,7 +325,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: "Areas and tables",
         body: [
-          "Group tables into areas, like Downstairs or Terrace, and drag areas to set which fills first. Each table has a name and the fewest and most it seats.",
+          "Group tables into areas (1), like Downstairs or Terrace, and drag them to set which fills first. Each table has a name and the fewest and most it seats. Floor plan is the second tab (2).",
           "Area closures shut a whole area for dates, like the terrace in a storm or a private function.",
         ],
         image: "tables",
@@ -304,6 +340,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "booking-types",
+    related: ["booking-rules", "menus", "extras"],
     title: "Booking types",
     group: "Bookings",
     summary: "What guests can book, and the rules for each.",
@@ -313,7 +350,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         heading: "What a booking type is",
         body: [
           "Each thing guests can book is a booking type: a table for food, bottomless brunch, a party, private hire. New booking type starts from a ready-made preset you can change.",
-          "The panel on the right says, in plain words, what guests will get. Read it before you save.",
+          "The links across the top (1) jump to each part. The panel on the right (2) says, in plain words, what guests will get. Read it before you save.",
         ],
         image: "booking-type",
       },
@@ -334,6 +371,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "booking-rules",
+    related: ["booking-types", "payments"],
     title: "Booking rules",
     group: "Bookings",
     summary: "Rules for the whole venue: online booking, cancellations and busy times.",
@@ -341,20 +379,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: "Online booking",
-        body: ["Once we've switched your venue live, untick Take bookings online to pause your booking page. Guests see your phone and email instead, and staff can still add bookings."],
+        body: ["Once we've switched your venue live, untick Take bookings online (1) to pause your booking page. Guests see your phone and email instead, and staff can still add bookings."],
         image: "booking-rules",
       },
       {
         heading: "Cancellations",
-        body: ["Guests can cancel online. Before the free cancellation time their deposit is refunded automatically; after it, the deposit is kept."],
+        body: ["Guests can cancel online. Before the free cancellation time (2) their deposit is refunded automatically; after it, the deposit is kept."],
         example: "48 hours: a guest cancelling on Thursday evening for Saturday night gets their deposit back. On Friday evening they don't.",
       },
-      { heading: "Busy times", body: ["Limit how many bookings or guests can arrive in any 30 minutes, across every booking type, so the kitchen isn't swamped at 7pm."] },
+      { heading: "Busy times", body: ["Limit how many bookings or guests can arrive in any 30 minutes (3), across every booking type, so the kitchen isn't swamped at 7pm."] },
       { heading: "Booking references", body: ["The letters at the start of every booking reference, like FOX-1042."] },
     ],
   },
   {
     slug: "payments",
+    related: ["booking-rules", "booking-details"],
     title: "Payments",
     group: "Bookings",
     summary: "How deposits and pre-orders reach your account.",
@@ -373,6 +412,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "emails",
+    related: ["messages", "venue-profile"],
     title: "Emails and alerts",
     group: "Guests and selling",
     summary: "What your team is told about, and the emails guests get.",
@@ -380,13 +420,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: "Alerts to your team",
-        body: ["Choose which emails your team gets for online bookings: new bookings, enquiries, cancellations and a morning summary of the day. Send them to a different address if you like."],
+        body: ["Choose which emails your team gets for online bookings (1): new bookings, enquiries, cancellations and a morning summary of the day. Send them to a different address if you like."],
         image: "emails",
       },
       {
         heading: "Emails to guests",
         body: [
-          "Three emails can be put in your own words: the confirmation, the reminder and the thank-you after their visit. Change the subject, opening and closing and watch the preview.",
+          "Three emails can be put in your own words (2): the confirmation, the reminder and the thank-you after their visit. Change the subject, opening and closing and watch the preview.",
           "Booking details, payments, the manage booking button and calendar link are always included.",
         ],
         example: "Opening: Can't wait to see you, {name}! Parking is free after 6pm on Mill Street.",
@@ -395,6 +435,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "menus",
+    related: ["booking-types", "extras"],
     title: "Food and drink menus",
     group: "Guests and selling",
     summary: "Menus guests order from when a booking needs a pre-order.",
@@ -413,6 +454,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "extras",
+    related: ["menus", "offers"],
     title: "Extras",
     group: "Guests and selling",
     summary: "Add-ons guests can buy when they book.",
@@ -428,6 +470,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "offers",
+    related: ["extras", "booking-page"],
     title: "Offer codes",
     group: "Guests and selling",
     summary: "Codes for money off what guests pay online.",
@@ -443,6 +486,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "customers",
+    related: ["reports", "emails"],
     title: "Customers",
     group: "Guests and selling",
     summary: "Every guest, their visits, and your marketing list.",
@@ -458,11 +502,12 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
         image: "customers",
       },
-      { heading: "Marketing list", body: ["Marketing list shows guests who said yes to marketing. Download CSV gives you a file for your email tool."] },
+      { heading: "Marketing list", body: ["Marketing list (1) shows guests who said yes to marketing. Download CSV gives you a file for your email tool."] },
     ],
   },
   {
     slug: "booking-page",
+    related: ["venue-profile", "reports"],
     title: "Booking page and website",
     group: "Getting bookings",
     summary: "Sharing your booking page and putting booking on your website.",
@@ -470,18 +515,19 @@ export const HELP_ARTICLES: HelpArticle[] = [
     sections: [
       {
         heading: "Links to share",
-        body: ["Your booking page has a link for each place you share it: Instagram, Facebook, Google, your newsletter and QR codes. Each is tagged, so Reports shows where bookings came from. There's also a link straight to each booking type."],
+        body: ["Your booking page has a link for each place you share it (1): Instagram, Facebook, Google, your newsletter and QR codes. Each is tagged, so Reports shows where bookings came from. There's also a link straight to each booking type."],
         image: "booking-page",
       },
       {
         heading: "On your website",
-        body: ["Paste one line of code into your website for a booking form in the page, or a Book a table button that opens it. Your web designer will know where it goes."],
+        body: ["Paste one line of code into your website (2) for a booking form in the page, or a Book a table button that opens it. Your web designer will know where it goes."],
       },
       { heading: "Analytics", body: ["Add your Google Analytics or Meta pixel ID and your booking page reports visits and bookings to your own accounts."] },
     ],
   },
   {
     slug: "import",
+    related: ["getting-started", "emails"],
     title: "Importing bookings",
     group: "Getting bookings",
     summary: "Bringing your upcoming bookings across from your old system.",
@@ -499,6 +545,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "reports",
+    related: ["customers", "booking-page"],
     title: "Reports",
     group: "Your business",
     summary: "Covers, busy times, where bookings come from, and payments.",
@@ -517,6 +564,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "team",
+    related: ["venues"],
     title: "Team and logins",
     group: "Your business",
     summary: "Who can sign in and what they can do.",
@@ -538,6 +586,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
   {
     slug: "venues",
+    related: ["team", "getting-started"],
     title: "Venues",
     group: "Your business",
     summary: "Adding venues and switching between them.",

@@ -33,9 +33,9 @@ export function SettingsHeader({ title, intro, help, children }: { title: string
 }
 
 /** A white panel holding one group of fields. */
-export function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+export function Block({ title, note, wide, children }: { title: string; note?: string; wide?: boolean; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]">
+    <section className={`${wide ? "2xl:col-span-2 " : ""}flex min-w-0 flex-col gap-4 rounded-2xl border border-zinc-200/80 bg-white p-5 [box-shadow:var(--shadow-sm)]`}>
       <div>
         <h3 className="text-sm font-semibold text-zinc-900">{title}</h3>
         {note && <p className="mt-0.5 text-sm text-zinc-500">{note}</p>}
@@ -71,8 +71,11 @@ export function Toggle({ name, label, note, defaultChecked }: { name: string; la
 
 /** The save bar pinned to the bottom of a settings form. */
 export function SaveBar({ children }: { children: React.ReactNode }) {
-  return <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 border-t border-zinc-200 bg-white/90 py-3 backdrop-blur">{children}</div>;
+  return <div className="sticky bottom-0 z-10 flex items-center justify-end gap-3 border-t border-zinc-200 bg-white/90 py-3 backdrop-blur 2xl:col-span-2">{children}</div>;
 }
+
+/** A settings form's body: one column, two side by side on wide screens. */
+export const formGrid = "grid items-start gap-5 2xl:grid-cols-2";
 
 /** Tabs across the top of a tile that holds two pages, like Tables and Floor plan. */
 export function SubTabs({ items, active }: { items: { href: string; label: string }[]; active: string }) {

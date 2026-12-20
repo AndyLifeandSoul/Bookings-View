@@ -4,6 +4,7 @@ import { TopBar } from "@/components/top-bar";
 import { staffVenueIds } from "@/lib/staff/venue-access";
 import { managerNav } from "@/lib/nav";
 import { AppBanners } from "@/components/app-banners";
+import { ChatLauncher } from "@/components/support/chat-launcher";
 import { isHqEmail } from "@/lib/hq/require-hq";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         userRole={session.role}
       />
       <AppBanners session={session} />
+      <ChatLauncher session={session} />
       <div className="flex-1">{children}</div>
     </>
   );

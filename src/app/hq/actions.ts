@@ -245,3 +245,17 @@ export async function setChatOnline(formData: FormData): Promise<void> {
   await hqLog(hq.email, online ? "Went online for chat" : "Went offline for chat");
   revalidatePath("/hq", "layout");
 }
+
+/** Removes a website enquiry for good (a test, or spam). Logged. */
+export async function deleteWebsiteEnquiry(_prev: HqResult, formData: FormData): Promise<HqResult> {
+  const hq = await requireHqSession();
+  const id = String(formData.get("id") ?? "");
+  return asSystem("hq", async (): Promise<HqResult> => {
+    const e = await prisma.websiteEnquiry.findUnique({ where: { id }, select: { company: true, name: true, email: true } });
+    if (!e) return { error: "That enquiry has already gone." };
+    await prisma.websiteEnquiry.delete({ where: { id } });
+    await hqLog(hq.email, "Deleted website enquiry", null, `${e.company}, ${e.name} (${e.email})`);
+    revalidatePath("/hq", "layout");
+    return { done: "Deleted." };
+  });
+}

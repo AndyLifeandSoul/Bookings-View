@@ -25,7 +25,7 @@ export default async function AdminHomePage() {
     // applies no padding of its own, every direct child of /admin supplies
     // it (see customers/page.tsx for the same pattern). This page was
     // missing it, so its content sat flush against the browser edge.
-    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       <div className="flex flex-col gap-10">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Home</h1>

@@ -6,6 +6,7 @@ import { getAttentionCounts } from "@/lib/staff/get-attention-counts";
 import { TopBar } from "@/components/top-bar";
 import { managerNav } from "@/lib/nav";
 import { AppBanners } from "@/components/app-banners";
+import { ChatLauncher } from "@/components/support/chat-launcher";
 import { isHqEmail } from "@/lib/hq/require-hq";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
@@ -68,6 +69,7 @@ export default async function StaffVenueLayout({
         }
       />
       <AppBanners session={session} />
+      <ChatLauncher session={session} />
       <div className="flex-1">{children}</div>
       {modal}
     </StaffNameProvider>

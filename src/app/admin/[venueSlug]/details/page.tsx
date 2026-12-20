@@ -5,7 +5,7 @@ import { getCustomerAppUrl } from "@/lib/pre-order/links";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonStyles } from "@/components/ui/button";
-import { SettingsHeader, Block, Field, SaveBar, inputClass as input } from "@/components/settings-ui";
+import { SettingsHeader, Block, Field, SaveBar, formGrid, inputClass as input } from "@/components/settings-ui";
 import { updateVenueDetails } from "./actions";
 import { VenueLookFields } from "./venue-look-fields";
 
@@ -55,7 +55,7 @@ export default async function VenueProfilePage({ params }: { params: Promise<{ v
         </a>
       </SettingsHeader>
 
-      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className="flex flex-col gap-5" encType="multipart/form-data">
+      <ActionForm action={updateVenueDetails} resetOnSuccess={false} className={formGrid} encType="multipart/form-data">
         <input type="hidden" name="venueId" value={venue.id} />
         <input type="hidden" name="section" value="profile" />
 
@@ -76,7 +76,13 @@ export default async function VenueProfilePage({ params }: { params: Promise<{ v
           </div>
         </Block>
 
-        <Block title="Look and feel" note="Your logo, colour and photo on the booking page and in emails.">
+        <Block title="Reviews">
+          <Field label="Google review link" note="The thank-you email sent the day after a visit asks guests to review you here.">
+            <input type="url" name="googleReviewUrl" defaultValue={venue.googleReviewUrl ?? ""} placeholder="https://g.page/r/..." className={input} />
+          </Field>
+        </Block>
+
+        <Block wide title="Look and feel" note="Your logo, colour and photo on the booking page and in emails.">
           <VenueLookFields
             venueName={venue.name}
             tagline={venue.tagline ?? ""}
@@ -85,12 +91,6 @@ export default async function VenueProfilePage({ params }: { params: Promise<{ v
             headerSrc={headerSrc}
             framing={{ headerPosX: venue.headerPosX, headerPosY: venue.headerPosY, headerZoom: venue.headerZoom, headerDim: venue.headerDim }}
           />
-        </Block>
-
-        <Block title="Reviews">
-          <Field label="Google review link" note="The thank-you email sent the day after a visit asks guests to review you here.">
-            <input type="url" name="googleReviewUrl" defaultValue={venue.googleReviewUrl ?? ""} placeholder="https://g.page/r/..." className={input} />
-          </Field>
         </Block>
 
         <SaveBar>

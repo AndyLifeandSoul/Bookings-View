@@ -106,6 +106,44 @@ html {
   background-repeat: no-repeat, no-repeat, repeat;
 }
 
+/* Big screens: everything sized in rem (text, spacing, controls) grows a
+ * little, so a 27-inch or ultrawide screen isn't a small app in a sea of
+ * background. Paired with .page, which lets content use the width. */
+@media screen and (min-width: 1800px) {
+  html {
+    font-size: 17px;
+  }
+}
+@media screen and (min-width: 2300px) {
+  html {
+    font-size: 18px;
+  }
+}
+@media screen and (min-width: 3000px) {
+  html {
+    font-size: 20px;
+  }
+}
+
+/* The frame for an ordinary page: full width up to 120rem, with gutters
+ * that grow with the screen. */
+.page {
+  width: 100%;
+  max-width: 120rem;
+  margin-inline: auto;
+  padding: 2rem 1rem;
+}
+@media (min-width: 640px) {
+  .page {
+    padding: 2.5rem 2rem;
+  }
+}
+@media (min-width: 1536px) {
+  .page {
+    padding-inline: 3rem;
+  }
+}
+
 body {
   color: var(--foreground);
   font-family: var(--font-sans);

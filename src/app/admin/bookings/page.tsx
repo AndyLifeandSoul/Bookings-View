@@ -59,7 +59,7 @@ export default async function AdminAllBookingsPage({ searchParams }: { searchPar
   const hasFilters = Boolean(params.venueId || params.bookingType || params.dateFrom || params.dateTo);
 
   return (
-    <div className="animate-in mx-auto max-w-screen-2xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">All bookings</h1>
         <p className="mt-1 text-sm text-zinc-500">Upcoming confirmed bookings across every venue, {bookings.length} shown.</p>

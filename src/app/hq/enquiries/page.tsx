@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
 import { Card } from "@/components/ui/card";
+import { HqForm } from "../hq-form";
+import { deleteWebsiteEnquiry } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,10 @@ export default async function HqEnquiries() {
               <h2 className="text-base font-semibold text-zinc-900">
                 {e.company} <span className="font-normal text-zinc-500">· {e.venueType}, {e.venues} venues</span>
               </h2>
-              <span className="text-xs text-zinc-400">{dateTime(e.createdAt)}</span>
+              <span className="flex items-center gap-3 text-xs text-zinc-400">
+                {dateTime(e.createdAt)}
+                <HqForm action={deleteWebsiteEnquiry} hidden={{ id: e.id }} submit="Delete" confirm={`Delete the enquiry from ${e.company}? This can't be undone.`} className="flex" />
+              </span>
             </div>
             <p className="text-sm text-zinc-700">
               {e.name}, {e.role} ·{" "}

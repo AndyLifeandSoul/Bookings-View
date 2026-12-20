@@ -22,3 +22,27 @@ describe("support hours", () => {
     expect(hqWatching(null, now)).toBe(false);
   });
 });
+
+import { replyByFor, replyByLabel } from "../support/hours";
+
+describe("reply by", () => {
+  const iso = (d: Date) => d.toISOString();
+  it("stopping us trading: an hour while open, else 9am", () => {
+    expect(iso(replyByFor("TRADING", new Date("2027-01-11T10:00:00Z")))).toBe("2027-01-11T11:00:00.000Z");
+    expect(iso(replyByFor("TRADING", new Date("2027-01-11T16:30:00Z")))).toBe("2027-01-11T17:00:00.000Z");
+    expect(iso(replyByFor("TRADING", new Date("2027-01-11T22:10:00Z")))).toBe("2027-01-12T09:00:00.000Z");
+    expect(iso(replyByFor("TRADING", new Date("2027-01-11T06:00:00Z")))).toBe("2027-01-11T09:00:00.000Z");
+    // Summer time: 9am BST is 08:00 UTC.
+    expect(iso(replyByFor("TRADING", new Date("2027-06-14T22:10:00Z")))).toBe("2027-06-15T08:00:00.000Z");
+  });
+  it("today and no rush", () => {
+    expect(iso(replyByFor("TODAY", new Date("2027-01-11T10:00:00Z")))).toBe("2027-01-11T17:00:00.000Z");
+    expect(iso(replyByFor("TODAY", new Date("2027-01-11T14:00:00Z")))).toBe("2027-01-12T12:00:00.000Z");
+    expect(iso(replyByFor("WHENEVER", new Date("2027-01-11T10:00:00Z")))).toBe("2027-01-12T17:00:00.000Z");
+  });
+  it("labels", () => {
+    const now = new Date("2027-01-11T22:10:00Z");
+    expect(replyByLabel(new Date("2027-01-12T09:00:00Z"), now)).toBe("tomorrow 09:00");
+    expect(replyByLabel(new Date("2027-01-11T23:00:00Z"), now)).toBe("23:00");
+  });
+});

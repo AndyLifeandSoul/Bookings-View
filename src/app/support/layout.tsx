@@ -4,14 +4,18 @@ import { TopBar } from "@/components/top-bar";
 import { managerNav } from "@/lib/nav";
 import { isHqEmail } from "@/lib/hq/is-hq-email";
 import { AppBanners } from "@/components/app-banners";
+import { prisma } from "@/lib/db/client";
+import { HelpTabs } from "../help/help-tabs";
+import { ChatLauncher } from "@/components/support/chat-launcher";
 
 export const dynamic = "force-dynamic";
 
-/** Help and support, for every login: the same top bar they have everywhere else. */
+/** Help and support (the guide, what's new, your requests), for every login: the same top bar they have everywhere else. */
 export default async function SupportLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login?next=/support");
   const v = session.venueSlug;
+  const requests = await prisma.supportThread.count({ where: { companyId: session.companyId, ...(session.role === "STAFF" ? { staffUserId: session.staffUserId } : {}) } });
   const nav =
     session.role === "STAFF" && v
       ? [
@@ -26,8 +30,10 @@ export default async function SupportLayout({ children }: { children: React.Reac
     <>
       <TopBar navItems={nav} userName={session.name} userRole={session.role} />
       <AppBanners session={session} />
-      <div className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
-        <div className="animate-in mx-auto max-w-4xl">{children}</div>
+      <ChatLauncher session={session} />
+      <div className="animate-in page flex-1">
+        <HelpTabs hasRequests={requests > 0} />
+        {children}
       </div>
     </>
   );

@@ -11,7 +11,7 @@ export default async function BookingDetailsPage({
 
   return (
     <div className="flex flex-1 flex-col px-4 py-8 sm:py-12">
-      <div className="animate-in mx-auto w-full max-w-3xl">
+      <div className="animate-in mx-auto w-full max-w-3xl xl:max-w-[96rem]">
         <BookingDetailsBody venueSlug={venueSlug} id={id} mode="page" />
       </div>
     </div>

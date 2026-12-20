@@ -361,7 +361,8 @@ export async function BookingDetailsBody({
           </Card>
         )}
 
-        <div className="mt-8 flex flex-col gap-8">
+        <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] xl:items-start">
+          <div className="flex min-w-0 flex-col gap-8">
           {booking.status === "ENQUIRY" && <EnquiryPanel booking={booking} venue={venue} team={team} />}
           {/*
            * Details and Tables merged into one compact card, per the
@@ -566,6 +567,8 @@ export async function BookingDetailsBody({
             </section>
           )}
 
+          </div>
+          <div className="flex min-w-0 flex-col gap-8">
           <section>
             <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-zinc-900">
               <UtensilsCrossed className="h-4 w-4 text-zinc-400" strokeWidth={2.25} />
@@ -1073,6 +1076,7 @@ export async function BookingDetailsBody({
               </ActionForm>
             </Card>
           </section>
+          </div>
         </div>
     </>
   );

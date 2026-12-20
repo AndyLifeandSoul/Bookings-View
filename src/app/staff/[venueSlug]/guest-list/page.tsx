@@ -63,7 +63,7 @@ export default async function GuestListPage({
     });
 
   return (
-    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Guest list</h1>

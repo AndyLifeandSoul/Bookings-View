@@ -41,7 +41,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const showChecklist = readiness && (!readiness.live || requiredLeft > 0);
 
   return (
-    <div className="animate-in mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       {venue && <RememberSettingsVenue slug={venue.slug} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -94,7 +94,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100">
             <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${Math.round(((required.length - requiredLeft) / Math.max(1, required.length)) * 100)}%` }} />
           </div>
-          <ul className="mt-4 grid gap-1 sm:grid-cols-2">
+          <ul className="mt-4 grid gap-1 sm:grid-cols-2 xl:grid-cols-3">
             {readiness.items.map((item) => (
               <li key={item.key}>
                 <Link href={item.href} className="flex items-start gap-2.5 rounded-lg px-2 py-2 hover:bg-zinc-50">
@@ -126,7 +126,7 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
                 {g.label}
                 {g.company && <span className="ml-2 font-normal normal-case tracking-normal text-zinc-400">for every venue</span>}
               </h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 {g.tiles.map((t) => {
                   const status = (g.company ? companyStatus : venueStatus)[t.key];
                   return (

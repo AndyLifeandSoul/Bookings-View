@@ -102,9 +102,9 @@ export default async function PlanPage() {
             <BookOpen className="h-3.5 w-3.5" strokeWidth={2.25} />
             Read the guide
           </Link>
-          <Link href="/support" className={buttonStyles("primary", "sm")}>
+          <Link href="/support/requests" className={buttonStyles("secondary", "sm")}>
             <LifeBuoy className="h-3.5 w-3.5" strokeWidth={2.25} />
-            Chat or send a request
+            Your requests
           </Link>
         </div>
       </Block>

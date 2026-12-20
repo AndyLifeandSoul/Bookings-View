@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
-import { chatAvailable, topicLabel } from "@/lib/support/hours";
+import { chatAvailable, replyByLabel, topicLabel } from "@/lib/support/hours";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -28,7 +28,7 @@ export default async function HqSupport({ searchParams }: { searchParams: Promis
       where: { status },
       orderBy: { lastMessageAt: "desc" },
       take: 100,
-      select: { id: true, subject: true, kind: true, topic: true, requesterName: true, lastMessageAt: true, hqReadAt: true, company: { select: { name: true } } },
+      select: { id: true, subject: true, kind: true, topic: true, urgency: true, replyBy: true, requesterName: true, lastMessageAt: true, hqReadAt: true, company: { select: { name: true } } },
     });
     return [t, s] as const;
   });
@@ -72,6 +72,8 @@ export default async function HqSupport({ searchParams }: { searchParams: Promis
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-zinc-400">
                   {t.kind === "CHAT" && <Badge variant="info">Chat</Badge>}
+                  {t.urgency === "TRADING" && <Badge variant="danger">Stopping trading</Badge>}
+                  {t.replyBy && status === "OPEN" && <span className={t.replyBy < new Date() ? "text-red-700" : ""}>reply by {replyByLabel(t.replyBy, new Date())}</span>}
                   {dateTime(t.lastMessageAt)}
                 </span>
               </Link>

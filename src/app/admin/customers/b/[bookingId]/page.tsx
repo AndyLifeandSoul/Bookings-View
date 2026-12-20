@@ -33,7 +33,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
   const covers = visits.filter((v) => v.status === "COMPLETED").reduce((s, v) => s + v.partySize, 0);
 
   return (
-    <div className="animate-in mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-10">
+    <div className="animate-in page">
       <Link href="/admin/customers" className="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800">
         <ChevronLeft className="h-4 w-4" /> Customers
       </Link>

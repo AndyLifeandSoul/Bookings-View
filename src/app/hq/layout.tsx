@@ -24,7 +24,7 @@ export default async function HqLayout({ children }: { children: React.ReactNode
     <>
       <TopBar navItems={managerNav({ unread: 0, isHq: true })} userName={session.name} userRole={session.role} />
       <div className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
-        <div className="mx-auto flex max-w-7xl gap-10">
+        <div className="mx-auto flex max-w-[120rem] gap-10">
           <aside className="hidden w-52 shrink-0 lg:block">
             <div className="sticky top-[calc(var(--topbar-h,56px)+24px)]">
               <p className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">Book Me In HQ</p>

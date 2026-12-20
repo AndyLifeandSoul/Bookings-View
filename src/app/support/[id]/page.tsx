@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { threadForSession } from "@/lib/support/threads";
-import { STATUS_LABEL, topicLabel } from "@/lib/support/hours";
+import { STATUS_LABEL, replyByLabel, topicLabel } from "@/lib/support/hours";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Conversation } from "@/components/support/conversation";
@@ -28,8 +28,8 @@ export default async function SupportThreadPage({ params, searchParams }: { para
     <div className="flex flex-col gap-5">
       {live && <AutoRefresh seconds={5} />}
       <div>
-        <Link href="/support" className="text-sm text-zinc-500 hover:text-zinc-800">
-          Help and support
+        <Link href="/support/requests" className="text-sm text-zinc-500 hover:text-zinc-800">
+          Your requests
         </Link>
         <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-900">{thread.subject}</h1>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
@@ -39,7 +39,9 @@ export default async function SupportThreadPage({ params, searchParams }: { para
       </div>
       {sent && (
         <Card className="border-emerald-200 bg-emerald-50/60">
-          <p className="text-sm text-emerald-900">Thanks, we&apos;ve got it. We&apos;ll reply by email and here, 7 days a week between 8am and 5pm.</p>
+          <p className="text-sm text-emerald-900">
+            Thanks, we&apos;ve got it.{thread.replyBy ? ` We'll reply by ${replyByLabel(thread.replyBy, new Date())}, ` : " We'll reply "}by email and here.
+          </p>
         </Card>
       )}
       <Conversation messages={thread.messages} mine="venue" />
