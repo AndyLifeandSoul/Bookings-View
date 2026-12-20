@@ -40,7 +40,7 @@ export async function AppBanners({ session }: { session: LiveSession }) {
           <span>
             {reminder.kind === "due"
               ? `Your Book Me In plan is paid up to ${company?.paidUntil ? longDate(company.paidUntil) : "soon"}.`
-              : "Your Book Me In plan has run out. Your bookings carry on as normal, but please get in touch to renew."}
+              : "Your Book Me In plan has run out. Please get in touch to renew."}
           </span>
           <Link href="/admin/settings/plan" className="font-semibold underline">
             Plan and support

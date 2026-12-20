@@ -71,7 +71,7 @@ export default async function PlanPage() {
             <Link href="/support?topic=BILLING" className="font-medium text-[var(--accent)] underline">
               Send us a billing request
             </Link>
-            . Your bookings never stop because of a payment date.
+            .
           </p>
         </Block>
       )}
