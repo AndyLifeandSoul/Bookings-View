@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
+import { getBusinessType } from "@/lib/business/get-business-type";
 import type { ActionResult } from "@/components/action-form";
 import { Prisma, type DepositType, type TableFillMode } from "@/generated/prisma";
 import { parsePartyDurationRules } from "@/lib/availability/party-duration";
@@ -474,13 +475,39 @@ function parseDayWindows(formData: FormData):
   return { ok: true, rows };
 }
 
+/**
+ * A business without tables (courses, visits) always counts places per
+ * session, and never has private hire, an age check, pre-orders or a
+ * minimum spend, whatever the form sent.
+ */
+async function fitBusiness(companyId: string, fields: ParsedFields): Promise<{ ok: true } | { ok: false; error: string }> {
+  if ((await getBusinessType(companyId)) === "HOSPITALITY") return { ok: true };
+  if (fields.ticketCapacity == null) return { ok: false, error: "Set how many places each session has." };
+  Object.assign(fields, {
+    capacityMode: "TICKETED",
+    isPrivateHireType: false,
+    requiresAgeConfirmation: false,
+    requiresPreOrder: false,
+    preOrderPaymentRequired: false,
+    preOrderMenuId: null,
+    isGroupParty: false,
+    minSpendPence: null,
+    minSpendPrepaid: false,
+    runsUntilClose: false,
+    tableFillMode: "PER_BOOKING",
+  } satisfies Partial<ParsedFields>);
+  return { ok: true };
+}
+
 export async function createBookingType(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const venue = await resolveVenue(formData);
   if ("error" in venue) return venue;
   const parsed = parseFields(formData);
   if (!parsed.ok) return { error: parsed.error };
   const { fields } = parsed;
+  const fit = await fitBusiness(session.companyId, fields);
+  if (!fit.ok) return { error: fit.error };
   const areaPriorities = await parseAreaPriorities(formData, venue.id);
   if (!areaPriorities.ok) return { error: areaPriorities.error };
   const dateOverrides = parseDateOverrides(formData);
@@ -507,13 +534,15 @@ export async function createBookingType(formData: FormData): Promise<ActionResul
 }
 
 export async function updateBookingType(formData: FormData): Promise<ActionResult> {
-  await requireAdminSession();
+  const session = await requireAdminSession();
   const venue = await resolveVenue(formData);
   if ("error" in venue) return venue;
   const id = String(formData.get("id") ?? "");
   const parsed = parseFields(formData);
   if (!parsed.ok) return { error: parsed.error };
   const { fields } = parsed;
+  const fit = await fitBusiness(session.companyId, fields);
+  if (!fit.ok) return { error: fit.error };
   const areaPriorities = await parseAreaPriorities(formData, venue.id);
   if (!areaPriorities.ok) return { error: areaPriorities.error };
   const dateOverrides = parseDateOverrides(formData);

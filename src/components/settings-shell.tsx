@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { SettingsSidebar } from "@/components/settings-sidebar";
 import { VenueSwitcher } from "@/components/venue-switcher";
+import type { BusinessType } from "@/lib/business/business-type";
 
 /**
  * The frame around every settings page: a breadcrumb back to all settings,
@@ -12,6 +13,7 @@ import { VenueSwitcher } from "@/components/venue-switcher";
 export function SettingsShell({
   slug,
   role,
+  businessType,
   crumb,
   venues,
   children,
@@ -19,6 +21,7 @@ export function SettingsShell({
   /** The venue these settings are for; null on company pages with no venue yet. */
   slug: string | null;
   role: string;
+  businessType: BusinessType;
   /** What sits after "Settings" in the breadcrumb: a venue name, or a company page's name. */
   crumb: string;
   venues?: { id: string; slug: string; name: string }[];
@@ -42,7 +45,7 @@ export function SettingsShell({
         <div className="mx-auto flex max-w-[120rem] gap-10">
           <aside className="hidden w-56 shrink-0 lg:block">
             <div className="sticky top-[calc(var(--topbar-h,56px)+24px)]">
-              <SettingsSidebar slug={slug} role={role} />
+              <SettingsSidebar slug={slug} role={role} businessType={businessType} />
             </div>
           </aside>
           <div className="animate-in min-w-0 flex-1">{children}</div>

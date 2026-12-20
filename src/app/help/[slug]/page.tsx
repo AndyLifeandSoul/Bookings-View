@@ -7,6 +7,7 @@ import { GUIDE_UPDATED, groupSlug, helpArticle, sectionId, whoCanDo } from "@/li
 import { recordHelpView } from "@/lib/help/stats";
 import { chatIsOpen } from "@/lib/support/chat";
 import { getCurrentStaffSession } from "@/lib/auth/session";
+import { articlesForLogin } from "@/lib/help/for-login";
 import { isHqEmail } from "@/lib/hq/is-hq-email";
 import { buttonStyles } from "@/components/ui/button";
 import { DidThisHelp } from "./did-this-help";
@@ -68,7 +69,8 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const isVenue = !!session && !session.viewingAs && !isHqEmail(session.email);
   const [chatOpen] = await Promise.all([chatIsOpen(), isVenue ? recordHelpView(slug) : Promise.resolve()]);
   const sizes = imageSizes();
-  const related = (article.related ?? []).map((s) => helpArticle(s)).filter((a): a is NonNullable<typeof a> => !!a);
+  const shown = new Set((await articlesForLogin()).map((a) => a.slug));
+  const related = (article.related ?? []).filter((s) => shown.has(s)).map((s) => helpArticle(s)).filter((a): a is NonNullable<typeof a> => !!a);
 
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] 2xl:grid-cols-[minmax(0,1fr)_20rem]">

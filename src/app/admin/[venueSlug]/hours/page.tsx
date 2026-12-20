@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonStyles } from "@/components/ui/button";
@@ -29,7 +30,8 @@ type OverrideRow = {
 
 export default async function HoursPage({ params }: { params: Promise<{ venueSlug: string }> }) {
   const { venueSlug } = await params;
-  const { venue } = await requireAdminVenue(venueSlug);
+  const { venue, session } = await requireAdminVenue(venueSlug);
+  const privateHire = (await getBusinessInfo(session.companyId)).features.privateHire;
 
   const [weeklyHours, overrides] = await Promise.all([
     prisma.openingHours.findMany({ where: { venueId: venue.id } }),
@@ -77,13 +79,13 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
 
   return (
     <div className="flex flex-col gap-10">
-      <SettingsHeader title="Hours and closures" intro="When you're open, and the days that are different: holidays, closures and private hire." help="hours" />
+      <SettingsHeader title="Hours and closures" intro={privateHire ? "When you're open, and the days that are different: holidays, closures and private hire." : "When you're open, and the days that are different: holidays and closures."} help="hours" />
       <section className="-mt-10">
         <h3 className="text-base font-semibold tracking-tight text-zinc-900">Every week</h3>
         <Card padded={false} className="mt-4 overflow-hidden">
           <ActionForm key={weeklyHoursKey} action={saveWeeklyHours}>
             <input type="hidden" name="venueId" value={venue.id} />
-<WeeklyHoursTable days={weeklyDays} />
+<WeeklyHoursTable days={weeklyDays} privateHire={privateHire} />
             <div className="border-t border-zinc-100 bg-zinc-50/60 px-4 py-3">
               <SubmitButton label="Save weekly hours" pendingLabel="Saving…" className={buttonStyles("primary", "md")} />
             </div>
@@ -94,7 +96,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
       <section>
         <h3 className="text-base font-semibold tracking-tight text-zinc-900">Special dates</h3>
         <p className="mt-1 text-sm text-zinc-500">
-          Closures, different hours on holidays, private hire days, or no arrivals for part of a day. These win over the weekly hours.
+          {privateHire ? "Closures, different hours on holidays, private hire days, or no arrivals for part of a day." : "Closures, different hours on holidays, or no arrivals for part of a day."} These win over the weekly hours.
         </p>
 
         {upcomingOverrides.length > 0 && (
@@ -112,7 +114,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
                 </thead>
                 <tbody>
                   {upcomingOverrides.map((override) => (
-                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} />
+                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} privateHire={privateHire} />
                   ))}
                 </tbody>
               </table>
@@ -124,7 +126,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
           <h3 className="mb-4 text-sm font-semibold text-zinc-900">Add a special date</h3>
           <ActionForm action={addOverride} className="flex flex-col gap-5">
             <input type="hidden" name="venueId" value={venue.id} />
-            <OverrideFields />
+            <OverrideFields privateHire={privateHire} />
             <div>
               <SubmitButton label="Add special date" pendingLabel="Adding..." className={buttonStyles("primary", "md")} />
             </div>
@@ -140,7 +142,7 @@ export default async function HoursPage({ params }: { params: Promise<{ venueSlu
               <table className="w-full text-left text-sm">
                 <tbody>
                   {pastOverrides.map((override) => (
-                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} muted />
+                    <OverrideRow key={`${override.id}-${rowKey(override)}`} {...rowProps(override, venue.id)} privateHire={privateHire} muted />
                   ))}
                 </tbody>
               </table>

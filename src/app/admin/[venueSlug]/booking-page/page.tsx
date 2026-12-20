@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
 import { venueReadiness } from "@/lib/admin/readiness";
 import { getCustomerAppUrl } from "@/lib/pre-order/links";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -21,7 +22,7 @@ const SOURCES = [
   { key: "google", label: "Google Business profile" },
   { key: "email", label: "Your email newsletter" },
   { key: "qr", label: "QR codes on tables and posters" },
-];
+] as const;
 
 function LinkRow({ label, url }: { label: string; url: string }) {
   return (
@@ -40,7 +41,9 @@ function LinkRow({ label, url }: { label: string; url: string }) {
  */
 export default async function BookingPageSettings({ params }: { params: Promise<{ venueSlug: string }> }) {
   const { venueSlug } = await params;
-  const { venue: ref } = await requireAdminVenue(venueSlug);
+  const { venue: ref, session } = await requireAdminVenue(venueSlug);
+  const business = await getBusinessInfo(session.companyId);
+  const sources = SOURCES.map((s) => (s.key === "qr" && !business.features.tables ? { ...s, label: "QR codes on posters and flyers" } : s));
   const [{ live }, venue, types] = await Promise.all([
     venueReadiness(ref.id),
     prisma.venue.findUniqueOrThrow({ where: { id: ref.id }, select: { id: true, slug: true, ga4MeasurementId: true, metaPixelId: true } }),
@@ -49,7 +52,7 @@ export default async function BookingPageSettings({ params }: { params: Promise<
   const base = getCustomerAppUrl();
   const page = `${base}/book/${venue.slug}`;
   const inline = `<script src="${base}/widget.js" data-venue="${venue.slug}"></script>`;
-  const button = `<script src="${base}/widget.js" data-venue="${venue.slug}" data-mode="button" data-label="Book a table"></script>`;
+  const button = `<script src="${base}/widget.js" data-venue="${venue.slug}" data-mode="button" data-label="${business.words.bookButton}"></script>`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,7 +81,7 @@ export default async function BookingPageSettings({ params }: { params: Promise<
         <p className="text-sm text-zinc-500">Each link is tagged, so Reports shows how many bookings came from each place.</p>
         <Card padded={false} className="divide-y divide-zinc-100">
           <LinkRow label="Booking page" url={page} />
-          {SOURCES.map((s) => (
+          {sources.map((s) => (
             <LinkRow key={s.key} label={s.label} url={`${page}?source=${s.key}`} />
           ))}
         </Card>
@@ -107,7 +110,7 @@ export default async function BookingPageSettings({ params }: { params: Promise<
           </div>
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-zinc-800">A &quot;Book a table&quot; button that opens it</span>
+              <span className="text-sm font-medium text-zinc-800">A &quot;{business.words.bookButton}&quot; button that opens it</span>
               <CopyLinkButton url={button} label="Copy code" />
             </div>
             <code className="block overflow-x-auto whitespace-pre rounded-md bg-zinc-900 px-3 py-2 text-xs text-zinc-100">{button}</code>

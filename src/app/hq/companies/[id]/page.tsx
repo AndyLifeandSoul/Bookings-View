@@ -15,8 +15,9 @@ import { HqForm } from "../../hq-form";
 import { LicenceBadge } from "../../licence-badge";
 import { TestPaymentButton } from "./test-payment-button";
 import { InvoicesTab } from "./invoices-tab";
-import { addCompanyNote, addOwner, deleteCompanyNote, resetLoginPassword, saveLicence, setCompanyEmail, startViewAs, toggleNotePin, turnOffLoginTwoStep } from "../../actions";
+import { addCompanyNote, addOwner, deleteCompanyNote, resetLoginPassword, saveLicence, setBusinessType, setCompanyEmail, startViewAs, toggleNotePin, turnOffLoginTwoStep } from "../../actions";
 import { checkVenuePaymentTest, connectVenuePayments, saveLegalName, setVenueLaunched } from "../../payment-actions";
+import { BUSINESS_TYPES, BUSINESS_TYPE_IDS, businessInfo } from "@/lib/business/business-type";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function HqCompanyPage({ params, searchParams }: { params: 
         slug: true,
         createdAt: true,
         ownMicrosoft365: true,
+        businessType: true,
         licenceStatus: true,
         pricePerVenuePence: true,
         venuesBilled: true,
@@ -105,7 +107,7 @@ export default async function HqCompanyPage({ params, searchParams }: { params: 
             <LicenceBadge status={company.licenceStatus} reminder={reminder} />
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {activeVenues} {activeVenues === 1 ? "venue" : "venues"} · {company._count.bookings} bookings · customer since {longDate(company.createdAt)}
+            {businessInfo(company.businessType).label} · {activeVenues} {activeVenues === 1 ? "venue" : "venues"} · {company._count.bookings} bookings · customer since {longDate(company.createdAt)}
             {monthlyPence(company, activeVenues) > 0 && ` · ${pounds(monthlyPence(company, activeVenues))} a month`}
           </p>
         </div>
@@ -133,6 +135,25 @@ export default async function HqCompanyPage({ params, searchParams }: { params: 
 
       {tab === "venues" && (
         <div className="flex flex-col gap-4">
+          <Card className="flex flex-col gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-zinc-900">What kind of business</h2>
+              <p className="mt-0.5 text-sm text-zinc-500">Decides what they see. Changing it hides or shows parts of the app and deletes nothing.</p>
+            </div>
+            <HqForm action={setBusinessType} hidden={{ companyId: company.id }} submit="Save">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {BUSINESS_TYPE_IDS.map((t) => (
+                  <label key={t} className="flex items-start gap-2 rounded-lg border border-zinc-200 p-3 text-sm text-zinc-700 has-[:checked]:border-[var(--accent)] has-[:checked]:bg-[var(--accent-soft)]">
+                    <input type="radio" name="businessType" value={t} defaultChecked={t === company.businessType} className="mt-0.5 h-4 w-4 border-zinc-300" />
+                    <span>
+                      <span className="font-medium text-zinc-900">{BUSINESS_TYPES[t].label}</span>
+                      <span className="block text-zinc-500">{BUSINESS_TYPES[t].blurb}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </HqForm>
+          </Card>
           {company.venues.length === 0 && <p className="text-sm text-zinc-500">No venues yet. The owner adds them from Settings, Venues.</p>}
           {await Promise.all(
             company.venues.map(async (v) => {

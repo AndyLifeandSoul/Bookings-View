@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { HELP_ARTICLES, HELP_GROUPS } from "@/lib/help/articles";
+import { HELP_GROUPS } from "@/lib/help/articles";
+import { articlesForLogin } from "@/lib/help/for-login";
 import { Card } from "@/components/ui/card";
 
 /** One section of the guide: its articles. */
@@ -8,7 +9,7 @@ export default async function HelpGroup({ params }: { params: Promise<{ group: s
   const { group } = await params;
   const g = HELP_GROUPS.find((x) => x.slug === group);
   if (!g) notFound();
-  const articles = HELP_ARTICLES.filter((a) => a.group === g.name);
+  const articles = (await articlesForLogin()).filter((a) => a.group === g.name);
   return (
     <div className="flex flex-col gap-6">
       <div>

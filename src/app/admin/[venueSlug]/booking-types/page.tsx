@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus, Tag } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 export default async function BookingTypesPage({ params }: { params: Promise<{ venueSlug: string }> }) {
   const { venueSlug } = await params;
-  const { venue } = await requireAdminVenue(venueSlug);
+  const { venue, session } = await requireAdminVenue(venueSlug);
+  const hospitality = (await getBusinessInfo(session.companyId)).features.tables;
 
   const bookingTypes = await prisma.bookingType.findMany({
     where: { venueId: venue.id },
@@ -48,7 +50,7 @@ export default async function BookingTypesPage({ params }: { params: Promise<{ v
 
   return (
     <div className="flex flex-col gap-4">
-      <SettingsHeader title="Booking types" intro="What guests can book, like a table for food or a bottomless brunch. Drag to set the order guests see them in." help="booking-types">
+      <SettingsHeader title="Booking types" intro={hospitality ? "What guests can book, like a table for food or a bottomless brunch. Drag to set the order guests see them in." : "What people can book, like a course or a demo, each with its places per session. Drag to set the order they see them in."} help="booking-types">
         <Link href={`/admin/${venue.slug}/booking-types/new`} className={buttonStyles("primary", "sm")}>
           <Plus className="h-3.5 w-3.5" strokeWidth={2.25} />
           New booking type

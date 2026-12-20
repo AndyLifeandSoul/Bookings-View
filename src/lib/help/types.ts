@@ -53,12 +53,13 @@ export interface HelpArticle {
 
 export const GUIDE_UPDATED = "2026-12-20";
 
-export const HELP_GROUPS: { name: string; slug: string; blurb: string }[] = [
+/** plainBlurb: the blurb for a business without tables or menus. */
+export const HELP_GROUPS: { name: string; slug: string; blurb: string; plainBlurb?: string }[] = [
   { name: "Getting started", slug: "getting-started", blurb: "First steps, going live, getting help" },
-  { name: "Running service", slug: "running-service", blurb: "Diary, bookings, enquiries, the door" },
-  { name: "Your venue", slug: "your-venue", blurb: "Profile, hours, tables, floor plan" },
+  { name: "Running service", slug: "running-service", blurb: "Diary, bookings, enquiries, the door", plainBlurb: "Diary, bookings, enquiries" },
+  { name: "Your venue", slug: "your-venue", blurb: "Profile, hours, tables, floor plan", plainBlurb: "Profile and hours" },
   { name: "Bookings", slug: "bookings", blurb: "Booking types, rules, payments" },
-  { name: "Guests and selling", slug: "guests-and-selling", blurb: "Emails, menus, extras, offers, customers" },
+  { name: "Guests and selling", slug: "guests-and-selling", blurb: "Emails, menus, extras, offers, customers", plainBlurb: "Emails, extras, offers, customers" },
   { name: "Getting bookings", slug: "getting-bookings", blurb: "Booking page, website, importing" },
   { name: "Your business", slug: "your-business", blurb: "Reports, team, venues" },
 ];

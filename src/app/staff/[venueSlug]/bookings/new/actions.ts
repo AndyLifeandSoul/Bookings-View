@@ -92,8 +92,12 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
   const staffNotes = String(formData.get("staffNotes") ?? "").trim() || null;
   const sendEmail = formData.get("sendEmail") !== "off";
 
+  // A type that counts places per session never uses tables.
+  const ticketed = bookingType.capacityMode === "TICKETED";
+  if (ticketed) tableIds.length = 0;
+
   if (isSameDay) {
-    if (tableIds.length === 0) return { error: "A same-day booking needs at least one table." };
+    if (tableIds.length === 0 && !ticketed) return { error: "A same-day booking needs at least one table." };
   } else {
     if (!customerEmail && !customerPhone) {
       return { error: "A future-dated booking needs an email or phone number for the customer." };
@@ -116,6 +120,11 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
   // Table check and write under the venue's lock for that night, so an
   // online booking can't take the table in between (audit D3).
   const booking = await withVenueDayLock(venueId, date, async (tx) => {
+    if (ticketed) {
+      const booked = await placesBooked(tx, { venueId, bookingTypeId, date, startTime });
+      const left = (bookingType.ticketCapacity ?? 0) - booked;
+      if (partySize > left) return { error: left > 0 ? `Only ${left} ${left === 1 ? "place" : "places"} left at ${clock(startTime)}.` : `The ${clock(startTime)} session is full.` };
+    }
     if (tableIds.length > 0) {
       const conflicts = await findTableConflicts({ venueId, date, startTime, endTime, tableIds }, tx);
       if (conflicts.length > 0) {
@@ -192,6 +201,23 @@ export async function createManualBooking(formData: FormData): Promise<ActionRes
 }
 
 export type { TableAvailabilityInfo } from "@/lib/staff/recommend-tables";
+
+/** Places already taken in one session of a type that counts places (not cancelled, not checked out early). */
+async function placesBooked(
+  db: Pick<typeof prisma, "booking">,
+  where: { venueId: string; bookingTypeId: string; date: Date; startTime: string },
+): Promise<number> {
+  const r = await db.booking.aggregate({ where: { ...where, status: { not: "CANCELLED" } }, _sum: { partySize: true } });
+  return r._sum.partySize ?? 0;
+}
+
+/** The Add booking form's "N of M places left" for a type that counts places. */
+export async function getSessionPlaces(params: { venueId: string; date: string; startTime: string; bookingTypeId: string }): Promise<{ booked: number }> {
+  const access = await requireVenueAccess(params.venueId);
+  if ("error" in access || !/^\d{4}-\d{2}-\d{2}$/.test(params.date) || !/^\d{1,2}:\d{2}$/.test(params.startTime)) return { booked: 0 };
+  const { startTime } = nightRange(params.startTime, params.startTime);
+  return { booked: await placesBooked(prisma, { venueId: params.venueId, bookingTypeId: params.bookingTypeId, date: new Date(`${params.date}T00:00:00.000Z`), startTime }) };
+}
 
 /** The "Add booking" form's live table picker, see computeTableAvailability. */
 export async function getTableAvailability(params: {

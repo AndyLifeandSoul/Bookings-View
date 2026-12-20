@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { createManualBooking, getTableAvailability, searchGuests, type GuestMatch } from "./actions";
+import { createManualBooking, getSessionPlaces, getTableAvailability, searchGuests, type GuestMatch } from "./actions";
 import { computeEndTime, type BookingTypeOption } from "./time-fields";
 import { minDurationForParty } from "@/lib/availability/party-duration";
 import { Armchair, CalendarDays, ClipboardCheck, Mail, Minus, Phone, Plus, UserRound } from "lucide-react";
@@ -55,6 +55,7 @@ export function NewBookingForm({
   tables,
   areas,
   staffName,
+  hospitality = true,
 }: {
   venueId: string;
   venueSlug: string;
@@ -63,11 +64,14 @@ export function NewBookingForm({
   tables: TableOption[];
   areas: { id: string; name: string }[];
   staffName: string;
+  /** False for courses and visits: no occasion or dietary needs, and places rather than guests. */
+  hospitality?: boolean;
 }) {
   const [date, setDate] = useState(defaultDate);
   const [bookingTypeId, setBookingTypeId] = useState(bookingTypes[0]?.id ?? "");
-  const [startTime, setStartTime] = useState("18:00");
-  const [endTime, setEndTime] = useState(() => computeEndTime("18:00", bookingTypes[0]?.minDurationMinutes));
+  const firstStart = bookingTypes[0]?.setStart ?? "18:00";
+  const [startTime, setStartTime] = useState(firstStart);
+  const [endTime, setEndTime] = useState(() => computeEndTime(firstStart, bookingTypes[0]?.minDurationMinutes));
   const [partySize, setPartySize] = useState("2");
   const [takenByStaffName, setTakenByStaffName] = useState(staffName);
   const [customerName, setCustomerName] = useState("");
@@ -105,7 +109,10 @@ export function NewBookingForm({
 
   function handleBookingTypeChange(id: string) {
     setBookingTypeId(id);
-    setEndTime(computeEndTime(startTime, shortestStay(id, partySize)));
+    // A course that always starts at 09:00 moves the time there.
+    const start = bookingTypes.find((t) => t.id === id)?.setStart ?? startTime;
+    setStartTime(start);
+    setEndTime(computeEndTime(start, shortestStay(id, partySize)));
   }
 
   function handleStartTimeChange(value: string) {
@@ -134,6 +141,23 @@ export function NewBookingForm({
     });
   }
 
+  // A type that counts places per session has no tables: show how many
+  // places that session has left instead.
+  const capacity = bookingTypes.find((t) => t.id === bookingTypeId)?.ticketCapacity ?? null;
+  const ticketed = capacity != null;
+  const [placesBooked, setPlacesBooked] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ticketed || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{1,2}:\d{2}$/.test(startTime) || !bookingTypeId) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      getSessionPlaces({ venueId, date, startTime, bookingTypeId }).then((r) => live && setPlacesBooked(r.booked));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [ticketed, venueId, date, startTime, bookingTypeId]);
+
   // Live table availability, debounced; requestId drops stale responses.
   useEffect(() => {
     const partySizeNum = Number(partySize);
@@ -144,7 +168,8 @@ export function NewBookingForm({
       !bookingTypeId ||
       !Number.isInteger(partySizeNum) ||
       partySizeNum < 1 ||
-      tables.length === 0
+      tables.length === 0 ||
+      ticketed
     ) {
       return;
     }
@@ -169,7 +194,7 @@ export function NewBookingForm({
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [venueId, date, startTime, endTime, bookingTypeId, partySize, tables]);
+  }, [venueId, date, startTime, endTime, bookingTypeId, partySize, tables, ticketed]);
 
   // Live guest search on whichever contact field was typed in last, across
   // every venue. Light on the server: it waits for a 150ms pause in typing,
@@ -334,7 +359,7 @@ export function NewBookingForm({
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <FieldLabel>Guests</FieldLabel>
+          <FieldLabel>{hospitality ? "Guests" : "Places"}</FieldLabel>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex h-10 items-center overflow-hidden rounded-lg border border-zinc-300 bg-white shadow-sm">
               <button type="button" onClick={() => handlePartySizeChange(String(Math.max(1, guests - 1)))} aria-label="One fewer guest" className="flex h-full w-10 items-center justify-center text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900">
@@ -370,7 +395,7 @@ export function NewBookingForm({
         </div>
       </Section>
 
-      <Section icon={UserRound} title="Guest">
+      <Section icon={UserRound} title={hospitality ? "Guest" : "Customer"}>
         <div className="flex flex-col gap-1.5">
           <FieldLabel>Name</FieldLabel>
           <input
@@ -388,7 +413,7 @@ export function NewBookingForm({
             aria-expanded={matches.length > 0}
             aria-controls="guest-matches"
             aria-autocomplete="list"
-            placeholder="Who's the booking for? Start typing to find a guest"
+            placeholder={hospitality ? "Who's the booking for? Start typing to find a guest" : "Who's the booking for? Start typing to find them"}
             className={field}
           />
           {matches.length > 0 && (
@@ -472,7 +497,7 @@ export function NewBookingForm({
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2" hidden={!hospitality}>
           <div className="flex flex-col gap-1.5">
             <FieldLabel>Occasion</FieldLabel>
             <select value={occasion} onChange={(e) => setOccasion(e.target.value)} className={field}>
@@ -491,7 +516,7 @@ export function NewBookingForm({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <FieldLabel>Guest&apos;s requests</FieldLabel>
+            <FieldLabel>{hospitality ? <>Guest&apos;s requests</> : "Anything we should know"}</FieldLabel>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Anything they asked for" className={area} />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -501,6 +526,15 @@ export function NewBookingForm({
         </div>
       </Section>
 
+      {ticketed ? (
+        <Section icon={Armchair} title="Places">
+          <p className="text-sm text-zinc-600">
+            {placesBooked == null
+              ? `${capacity} places per session.`
+              : `${Math.max(0, capacity - placesBooked)} of ${capacity} places left at ${startTime}${Number(partySize) > capacity - placesBooked ? ", so this booking won't fit." : "."}`}
+          </p>
+        </Section>
+      ) : (
       <Section
         icon={Armchair}
         title="Tables"
@@ -557,6 +591,7 @@ export function NewBookingForm({
           </>
         )}
       </Section>
+      )}
 
       <Section icon={ClipboardCheck} title="Finish" last>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -572,7 +607,7 @@ export function NewBookingForm({
               onChange={(e) => setSendEmail(e.target.checked)}
               className="h-4 w-4 rounded border-zinc-300 accent-[var(--accent)]"
             />
-            Email the guest a confirmation
+            {hospitality ? "Email the guest a confirmation" : "Email them a confirmation"}
           </label>
         </div>
       </Section>
@@ -584,7 +619,7 @@ export function NewBookingForm({
           {" · "}
           {shortDateLabel(date)}, {clockLabel(startTime)} to {clockLabel(endTime)}
           {" · "}
-          {guests || "?"} {guests === 1 ? "guest" : "guests"}
+          {guests || "?"} {hospitality ? (guests === 1 ? "guest" : "guests") : guests === 1 ? "place" : "places"}
           {type ? ` · ${type.name}` : ""}
           {pickedLabels ? ` · ${pickedLabels}` : ""}
         </p>

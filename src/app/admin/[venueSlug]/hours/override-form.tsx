@@ -31,7 +31,8 @@ const KINDS: { value: Kind; title: string; tip?: string }[] = [
  * and turned into the canBook/mode/times the addOverride and
  * updateOverride actions read. Pass `initial` to change an existing one.
  */
-export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) {
+export function OverrideFields({ initial, privateHire = true }: { initial?: OverrideInitial; privateHire?: boolean } = {}) {
+  const kinds = KINDS.filter((k) => k.value !== "private" || privateHire || initial?.kind === "private");
   const [kind, setKind] = useState<Kind>(initial?.kind ?? "closed");
   const [start, setStart] = useState(initial?.startTime ?? "");
   const [end, setEnd] = useState(initial?.endTime ?? "");
@@ -59,7 +60,7 @@ export function OverrideFields({ initial }: { initial?: OverrideInitial } = {}) 
 
       <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium text-zinc-800">What happens</legend>
-        {KINDS.map((k) => (
+        {kinds.map((k) => (
           <label
             key={k.value}
             className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3.5 py-3 ${kind === k.value ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-zinc-200 bg-white hover:border-zinc-300"}`}

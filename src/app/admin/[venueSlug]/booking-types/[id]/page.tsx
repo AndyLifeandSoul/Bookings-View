@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { ActionForm } from "@/components/action-form";
 import { BookingTypeFields } from "../booking-type-fields";
+import { getBusinessType } from "@/lib/business/get-business-type";
 import { updateBookingType } from "../actions";
 import { Card } from "@/components/ui/card";
 import { GuestPreview } from "./guest-preview";
@@ -16,7 +17,8 @@ export default async function EditBookingTypePage({
   params: Promise<{ venueSlug: string; id: string }>;
 }) {
   const { venueSlug, id } = await params;
-  const { venue } = await requireAdminVenue(venueSlug);
+  const { venue, session } = await requireAdminVenue(venueSlug);
+  const businessType = await getBusinessType(session.companyId);
 
   const [bookingType, areas, menus, addOns] = await Promise.all([
     prisma.bookingType.findFirst({
@@ -51,7 +53,7 @@ export default async function EditBookingTypePage({
       <h2 className="text-base font-semibold tracking-tight text-zinc-900">Edit {bookingType.name}</h2>
       <ActionForm action={updateBookingType} resetOnSuccess={false}>
         <input type="hidden" name="venueId" value={venue.id} />
-        <BookingTypeFields defaults={bookingType} areas={areas} menus={menus} addOns={addOns} submitLabel="Save changes" />
+        <BookingTypeFields businessType={businessType} defaults={bookingType} areas={areas} menus={menus} addOns={addOns} submitLabel="Save changes" />
       </ActionForm>
       <Card className="p-5">
         <GuestPreview venueId={venue.id} bookingTypeId={bookingType.id} today={todayStr} />

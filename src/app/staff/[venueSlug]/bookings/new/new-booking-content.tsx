@@ -6,6 +6,7 @@ import { NewBookingForm } from "./new-booking-form";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import { CloseModalButton } from "../[id]/close-modal-button";
 import { parsePartyDurationRules } from "@/lib/availability/party-duration";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
 
 /**
  * Shared body of the Add-booking view, rendered either as the standalone
@@ -15,6 +16,21 @@ import { parsePartyDurationRules } from "@/lib/availability/party-duration";
  * The overlay is why "Add booking" opens as a drawer over the diary
  * (matching DMN) rather than navigating away.
  */
+
+/** The one start time a type always runs at on this day, if it has one. */
+function setStartOf(
+  t: { earliestBookingTime: string | null; latestBookingTime: string | null; dayWindows: { dayOfWeek: number; earliestBookingTime: string; latestBookingTime: string }[] },
+  dateStr: string,
+): string | null {
+  const dow = new Date(`${dateStr}T00:00:00.000Z`).getUTCDay();
+  const w = t.dayWindows.find((d) => d.dayOfWeek === dow) ?? (t.dayWindows.length === 1 ? t.dayWindows[0] : undefined);
+  if (w) return w.earliestBookingTime === w.latestBookingTime ? w.earliestBookingTime : null;
+  if (t.dayWindows.length > 0) {
+    const first = t.dayWindows[0];
+    return t.dayWindows.every((d) => d.earliestBookingTime === first.earliestBookingTime && d.latestBookingTime === first.earliestBookingTime) ? first.earliestBookingTime : null;
+  }
+  return t.earliestBookingTime && t.earliestBookingTime === t.latestBookingTime ? t.earliestBookingTime : null;
+}
 
 function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
@@ -33,11 +49,12 @@ export async function NewBookingBody({
   const { venue, session } = await requireStaffVenue(venueSlug);
   const date = defaultDate && /^\d{4}-\d{2}-\d{2}$/.test(defaultDate) ? defaultDate : todayStr();
 
-  const [bookingTypes, tablesRaw, areas] = await Promise.all([
-    prisma.bookingType.findMany({ where: { venueId: venue.id, active: true }, orderBy: { sortOrder: "asc" } }),
+  const [bookingTypes, tablesRaw, areas, business] = await Promise.all([
+    prisma.bookingType.findMany({ where: { venueId: venue.id, active: true }, orderBy: { sortOrder: "asc" }, include: { dayWindows: true } }),
     // No orderBy, see naturalSortTables' doc comment.
     prisma.table.findMany({ where: { venueId: venue.id, active: true } }),
     prisma.area.findMany({ where: { venueId: venue.id }, orderBy: { priority: "asc" }, select: { id: true, name: true } }),
+    getBusinessInfo(session.companyId),
   ]);
   const tables = naturalSortTables(tablesRaw);
 
@@ -57,10 +74,11 @@ export async function NewBookingBody({
           venueId={venue.id}
           venueSlug={venue.slug}
           defaultDate={date}
-          bookingTypes={bookingTypes.map((t) => ({ id: t.id, name: t.name, minDurationMinutes: t.minDurationMinutes, partyDurationRules: parsePartyDurationRules(t.partyDurationRules) }))}
+          bookingTypes={bookingTypes.map((t) => ({ id: t.id, name: t.name, minDurationMinutes: t.minDurationMinutes, partyDurationRules: parsePartyDurationRules(t.partyDurationRules), ticketCapacity: t.capacityMode === "TICKETED" ? (t.ticketCapacity ?? 0) : null, setStart: setStartOf(t, date) }))}
           tables={tables.map((t) => ({ id: t.id, label: t.label, minCovers: t.minCovers, maxCovers: t.maxCovers, areaId: t.areaId }))}
           areas={areas}
           staffName={session.role === "STAFF" ? "" : session.name}
+          hospitality={business.id === "HOSPITALITY"}
         />
       </Card>
     </>

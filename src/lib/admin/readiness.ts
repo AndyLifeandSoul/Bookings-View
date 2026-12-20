@@ -33,6 +33,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       googleReviewUrl: true,
       onlineBookingLive: true,
       launchedAt: true,
+      company: { select: { businessType: true } },
       openingHours: { select: { dayOfWeek: true } },
       tables: { where: { active: true }, select: { id: true } },
       bookingTypes: {
@@ -47,8 +48,9 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
   const takesMoney = types.some((t) => t.depositType !== "NONE" || (t.requiresPreOrder && t.preOrderPaymentRequired) || t.noShowFeePence);
   const missingMenus = types.filter((t) => t.requiresPreOrder && !t.preOrderMenuId).map((t) => t.name);
   const needsTables = types.some((t) => t.capacityMode !== "TICKETED");
+  const hospitality = venue.company.businessType === "HOSPITALITY";
 
-  const items: ReadinessItem[] = [
+  const all: (ReadinessItem & { hospitalityOnly?: boolean })[] = [
     {
       key: "contact",
       label: "Contact details",
@@ -69,6 +71,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
     },
     {
       key: "tables",
+      hospitalityOnly: true,
       label: "Tables",
       done: !needsTables || venue.tables.length > 0,
       required: true,
@@ -80,11 +83,14 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       label: "Booking types",
       done: types.length > 0,
       required: true,
-      detail: "What guests can book, like a food table or bottomless brunch.",
+      detail: hospitality
+        ? "What guests can book, like a food table or bottomless brunch."
+        : "What people can book, like a one-day course or a demo, with how many places each session has.",
       href: `${base}/booking-types`,
     },
     {
       key: "menus",
+      hospitalityOnly: true,
       label: "Pre-order menus linked",
       done: missingMenus.length === 0,
       required: true,
@@ -126,6 +132,8 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       href: `${base}/details`,
     },
   ];
+  // Tables and pre-order menus mean nothing to a course or visit business.
+  const items: ReadinessItem[] = all.filter((i) => hospitality || !i.hospitalityOnly);
   // Live = switched on by HQ (launchedAt) and not paused by the venue.
   const launched = !!venue.launchedAt;
   return { items, live: launched && venue.onlineBookingLive, launched, paused: launched && !venue.onlineBookingLive, slug: venue.slug };

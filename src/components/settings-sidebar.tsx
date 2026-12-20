@@ -5,15 +5,16 @@ import { usePathname } from "next/navigation";
 import { LayoutGrid } from "lucide-react";
 import { SettingsIcon } from "@/components/settings-icon";
 import { settingsGroupsFor } from "@/lib/admin/settings-map";
+import type { BusinessType } from "@/lib/business/business-type";
 
 /**
  * The list down the left of every settings page: the same five groups as
  * the Settings home, so you can hop between pages without going back.
  * Venue pages use the venue's slug; company pages pass the venue last used.
  */
-export function SettingsSidebar({ slug, role }: { slug: string | null; role: string }) {
+export function SettingsSidebar({ slug, role, businessType }: { slug: string | null; role: string; businessType: BusinessType }) {
   const pathname = usePathname();
-  const groups = settingsGroupsFor(role).filter((g) => g.company || slug);
+  const groups = settingsGroupsFor(role, businessType).filter((g) => g.company || slug);
   const isActive = (href: string, also: string[]) =>
     [href, ...also].some((h) => pathname === h || pathname.startsWith(`${h}/`));
 

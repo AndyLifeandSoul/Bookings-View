@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, ChevronRight, Building2 } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin/require-admin-session";
 import { pickSettingsVenue } from "@/lib/admin/settings-venue";
 import { settingsGroupsFor } from "@/lib/admin/settings-map";
+import { getBusinessType } from "@/lib/business/get-business-type";
 import { venueTileStatuses, companyTileStatuses, type TileStatus } from "@/lib/admin/settings-status";
 import { venueReadiness } from "@/lib/admin/readiness";
 import { SettingsIcon } from "@/components/settings-icon";
@@ -29,7 +30,8 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
   const session = await requireAdminSession();
   const { venue: asked } = await searchParams;
   const { venue, venues } = await pickSettingsVenue(session, asked);
-  const groups = settingsGroupsFor(session.role);
+  const businessType = await getBusinessType(session.companyId);
+  const groups = settingsGroupsFor(session.role, businessType);
 
   const [venueStatus, companyStatus, readiness] = await Promise.all([
     venue ? venueTileStatuses(venue.id) : Promise.resolve({} as Record<string, TileStatus>),

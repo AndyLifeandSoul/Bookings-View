@@ -75,8 +75,10 @@ const STATES: { value: State; label: string }[] = [
   { value: "private_hire_only", label: "Private hire only" },
 ];
 
-export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
+export function WeeklyHoursTable({ days, privateHire = true }: { days: WeeklyDay[]; privateHire?: boolean }) {
   const [rows, setRows] = useState<Row[]>(() => days.map(toRow));
+  // "Private hire only" is for hospitality, but stays if a day already uses it.
+  const states = privateHire || rows.some((r) => r.state === "private_hire_only") ? STATES : STATES.filter((s) => s.value !== "private_hire_only");
 
   function patch(index: number, change: Partial<Row>) {
     setRows((cur) => cur.map((r, i) => (i === index ? { ...r, ...change } : r)));
@@ -96,7 +98,7 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
             <th className="px-4 py-2.5">Day</th>
             <th className="px-3 py-2.5 text-center">Open</th>
             <th className="px-3 py-2.5 text-center">Closed</th>
-            <th className="px-3 py-2.5 text-center">Private hire only</th>
+            {states.length === 3 && <th className="px-3 py-2.5 text-center">Private hire only</th>}
             <th className="px-4 py-2.5">Opens</th>
             <th className="px-4 py-2.5">Closes</th>
           </tr>
@@ -104,7 +106,7 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
         <tbody>
           <tr className="border-b border-zinc-100 bg-zinc-50/60">
             <td className="px-4 py-3 font-medium text-zinc-500">Set all</td>
-            {STATES.map((s) => (
+            {states.map((s) => (
               <td key={s.value} className="px-3 py-3 text-center">
                 <input
                   type="radio"
@@ -141,7 +143,7 @@ export function WeeklyHoursTable({ days }: { days: WeeklyDay[] }) {
             return (
               <tr key={d.day} className="border-b border-zinc-50 transition-colors last:border-0 hover:bg-[var(--accent-soft)]/40">
                 <td className="px-4 py-3 font-medium text-zinc-900">{d.label}</td>
-                {STATES.map((s) => (
+                {states.map((s) => (
                   <td key={s.value} className="px-3 py-3 text-center">
                     <input
                       type="radio"

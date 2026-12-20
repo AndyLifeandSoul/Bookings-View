@@ -8,8 +8,8 @@ import { AddWalkInButton } from "./add-walk-in-button";
 
 type WalkInProps = Omit<React.ComponentProps<typeof AddWalkInButton>, "renderTrigger">;
 
-/** The diary's one "New" button: a booking, a walk-in or an enquiry. */
-export function DiaryNewMenu({ walkIn }: { walkIn: WalkInProps }) {
+/** The diary's one "New" button: a booking, a walk-in or an enquiry. Walk-ins are for table businesses only. */
+export function DiaryNewMenu({ walkIn, walkIns = true }: { walkIn: WalkInProps; walkIns?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const openWalkIn = useRef<(() => void) | null>(null);
@@ -43,31 +43,35 @@ export function DiaryNewMenu({ walkIn }: { walkIn: WalkInProps }) {
           <CalendarPlus className="h-4 w-4 text-zinc-400" strokeWidth={2} />
           Booking
         </Link>
-        <button
-          type="button"
-          role="menuitem"
-          className={item}
-          onClick={() => {
-            setOpen(false);
-            openWalkIn.current?.();
-          }}
-        >
-          <UserPlus className="h-4 w-4 text-zinc-400" strokeWidth={2} />
-          Walk-in
-        </button>
+        {walkIns && (
+          <button
+            type="button"
+            role="menuitem"
+            className={item}
+            onClick={() => {
+              setOpen(false);
+              openWalkIn.current?.();
+            }}
+          >
+            <UserPlus className="h-4 w-4 text-zinc-400" strokeWidth={2} />
+            Walk-in
+          </button>
+        )}
         <Link role="menuitem" href={`/staff/${walkIn.venueSlug}/enquiries/new?date=${walkIn.dateStr}`} className={item}>
           <MessageCirclePlus className="h-4 w-4 text-zinc-400" strokeWidth={2} />
           Enquiry
         </Link>
       </div>
       {/* Outside the menu, so its form stays open after the menu closes. */}
-      <AddWalkInButton
-        {...walkIn}
-        renderTrigger={(o) => {
-          openWalkIn.current = o;
-          return null;
-        }}
-      />
+      {walkIns && (
+        <AddWalkInButton
+          {...walkIn}
+          renderTrigger={(o) => {
+            openWalkIn.current = o;
+            return null;
+          }}
+        />
+      )}
     </div>
   );
 }

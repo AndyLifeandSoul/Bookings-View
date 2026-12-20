@@ -2,6 +2,7 @@ import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { activeVenuesFor } from "@/lib/staff/venue-access";
 import { SettingsShell } from "@/components/settings-shell";
 import { RememberSettingsVenue } from "@/components/remember-settings-venue";
+import { getBusinessType } from "@/lib/business/get-business-type";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,9 @@ export default async function AdminVenueLayout({
 }) {
   const { venueSlug } = await params;
   const { venue, session } = await requireAdminVenue(venueSlug);
-  const venues = await activeVenuesFor(session);
+  const [venues, businessType] = await Promise.all([activeVenuesFor(session), getBusinessType(session.companyId)]);
   return (
-    <SettingsShell slug={venue.slug} role={session.role} crumb={venue.name} venues={venues}>
+    <SettingsShell slug={venue.slug} role={session.role} businessType={businessType} crumb={venue.name} venues={venues}>
       <RememberSettingsVenue slug={venue.slug} />
       {children}
     </SettingsShell>

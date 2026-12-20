@@ -22,6 +22,7 @@ export function OverrideRow({
   note,
   initial,
   muted = false,
+  privateHire = true,
 }: {
   id: string;
   venueId: string;
@@ -32,6 +33,8 @@ export function OverrideRow({
   initial: OverrideInitial;
   /** Past dates are shown greyed out. */
   muted?: boolean;
+  /** Whether "Private hire only" is offered (hospitality only). */
+  privateHire?: boolean;
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -70,7 +73,7 @@ export function OverrideRow({
             <form action={formAction} className="flex flex-col gap-5">
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="venueId" value={venueId} />
-              <OverrideFields initial={initial} />
+              <OverrideFields initial={initial} privateHire={privateHire} />
               {state?.error && <p className="text-sm text-[var(--danger)]">{state.error}</p>}
               <div className="flex gap-2">
                 <button type="submit" disabled={pending} className={buttonStyles("primary", "md")}>

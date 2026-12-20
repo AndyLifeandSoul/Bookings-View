@@ -10,6 +10,7 @@ import { ChatLauncher } from "@/components/support/chat-launcher";
 import { isHqEmail } from "@/lib/hq/require-hq";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,11 @@ export default async function StaffVenueLayout({
   const { venueSlug } = await params;
   const { session, venue } = await requireStaffVenue(venueSlug);
 
-  const [venues, unreadCount, enquiryCount] = await Promise.all([
+  const [venues, unreadCount, enquiryCount, business] = await Promise.all([
     venuesForSession(session),
     getUnreadMessageCount(venue.id),
     getPendingEnquiryCount(venue.id),
+    getBusinessInfo(session.companyId),
   ]);
   const attention = venues.length > 1 ? await getAttentionCounts(venues.map((v) => v.id)) : {};
 
@@ -52,8 +54,8 @@ export default async function StaffVenueLayout({
             ? [
                 { href: `/staff/${venue.slug}/diary`, label: "Diary", fallback: true, icon: "calendar" },
                 { href: `/staff/${venue.slug}/enquiries`, label: enquiryCount > 0 ? `Enquiries (${enquiryCount})` : "Enquiries", icon: "inbox" },
-                { href: `/staff/${venue.slug}/floor`, label: "Floor", icon: "floor" },
-                { href: `/staff/${venue.slug}/guest-list`, label: "Guest list", icon: "guestlist" },
+                ...(business.features.tables ? [{ href: `/staff/${venue.slug}/floor`, label: "Floor", icon: "floor" as const }] : []),
+                ...(business.features.guestList ? [{ href: `/staff/${venue.slug}/guest-list`, label: "Guest list", icon: "guestlist" as const }] : []),
                 { href: `/staff/${venue.slug}/messages`, label: unreadCount > 0 ? `Messages (${unreadCount})` : "Messages", icon: "messages" },
               ]
             : managerNav({ venueSlug: venue.slug, unread: unreadCount, enquiries: enquiryCount, isHq: session.role === "OWNER" && isHqEmail(session.email) })

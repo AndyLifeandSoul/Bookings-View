@@ -13,6 +13,7 @@ import { LICENCE_STATUSES, type LicenceStatus } from "@/lib/hq/licence";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { VIEW_AS_COOKIE, viewAsCookieValue } from "@/lib/hq/view-as";
+import { BUSINESS_TYPES, isBusinessType } from "@/lib/business/business-type";
 
 /** A password is shown once, to pass on; only its hash is kept. */
 export type HqResult = { error?: string; done?: string; password?: string } | undefined;
@@ -37,6 +38,8 @@ export async function createCompany(_prev: HqResult, formData: FormData): Promis
   if (!name) return { error: "Give the company a name." };
   if (!SLUG_PATTERN.test(slug)) return { error: "The short name can only use lower-case letters, numbers and hyphens." };
   if (!ownerName || !EMAIL.test(ownerEmail)) return { error: "Give the owner's name and a valid email." };
+  const businessType = formData.get("businessType") ?? "HOSPITALITY";
+  if (!isBusinessType(businessType)) return { error: "Pick what kind of business it is." };
 
   return asSystem("hq", async () => {
     if (await prisma.company.findUnique({ where: { slug }, select: { id: true } })) return { error: `A company called ${slug} already exists.` };
@@ -49,6 +52,7 @@ export async function createCompany(_prev: HqResult, formData: FormData): Promis
       data: {
         name,
         slug,
+        businessType,
         licenceStatus: trial ? "TRIAL" : "ACTIVE",
         licenceStartsOn: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())),
         billingName: ownerName,
@@ -56,7 +60,7 @@ export async function createCompany(_prev: HqResult, formData: FormData): Promis
       },
     });
     const password = await newOwner(company.id, ownerName, ownerEmail);
-    await hqLog(hq.email, "Added company", company.id, `${name}, owner ${ownerEmail}${trial ? ", on trial" : ""}`);
+    await hqLog(hq.email, "Added company", company.id, `${name}, ${BUSINESS_TYPES[businessType].label.toLowerCase()}, owner ${ownerEmail}${trial ? ", on trial" : ""}`);
     revalidatePath("/hq", "layout");
     return { done: `${name} added. ${ownerName}'s password:`, password };
   });
@@ -169,6 +173,27 @@ export async function saveLicence(_prev: HqResult, formData: FormData): Promise<
     await hqLog(hq.email, "Updated licence", companyId, `${status}, £${(price / 100).toFixed(2)} per venue, paid until ${data.paidUntil?.toISOString().slice(0, 10) ?? "not set"}`);
     revalidatePath("/hq", "layout");
     return { done: "Licence saved." };
+  });
+}
+
+/**
+ * What kind of business the company is. Changing it only changes what the
+ * company sees: no booking, table or setting is deleted, so switching back
+ * brings everything back as it was.
+ */
+export async function setBusinessType(_prev: HqResult, formData: FormData): Promise<HqResult> {
+  const hq = await requireHqSession();
+  const companyId = String(formData.get("companyId") ?? "");
+  const businessType = formData.get("businessType");
+  if (!isBusinessType(businessType)) return { error: "Pick what kind of business it is." };
+  return asSystem("hq", async () => {
+    const company = await prisma.company.findUnique({ where: { id: companyId }, select: { businessType: true } });
+    if (!company) return { error: "That company no longer exists." };
+    if (company.businessType === businessType) return { done: "No change." };
+    await prisma.company.update({ where: { id: companyId }, data: { businessType } });
+    await hqLog(hq.email, "Changed business type", companyId, `${BUSINESS_TYPES[company.businessType].label} to ${BUSINESS_TYPES[businessType].label}`);
+    revalidatePath("/", "layout");
+    return { done: `Now set up as ${BUSINESS_TYPES[businessType].label.toLowerCase()}.` };
   });
 }
 

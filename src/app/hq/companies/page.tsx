@@ -5,6 +5,7 @@ import { pounds } from "@/lib/hq/licence";
 import { Card } from "@/components/ui/card";
 import { HqForm } from "../hq-form";
 import { createCompany } from "../actions";
+import { BUSINESS_TYPES, BUSINESS_TYPE_IDS } from "@/lib/business/business-type";
 import { LicenceBadge } from "../licence-badge";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,18 @@ export default async function HqCompanies() {
             <input name="ownerName" required placeholder="Owner's name" className={field} />
             <input name="ownerEmail" type="email" required placeholder="Owner's email" className={field} />
           </div>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm font-medium text-zinc-800">What kind of business</legend>
+            {BUSINESS_TYPE_IDS.map((t) => (
+              <label key={t} className="flex items-start gap-2 text-sm text-zinc-700">
+                <input type="radio" name="businessType" value={t} defaultChecked={t === "HOSPITALITY"} className="mt-0.5 h-4 w-4 border-zinc-300" />
+                <span>
+                  <span className="font-medium text-zinc-900">{BUSINESS_TYPES[t].label}</span>
+                  <span className="block text-zinc-500">{BUSINESS_TYPES[t].blurb}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
           <label className="flex items-center gap-2 text-sm text-zinc-700">
             <input type="checkbox" name="trial" className="h-4 w-4 rounded border-zinc-300" /> Start on a trial
           </label>

@@ -8,7 +8,8 @@ import { buttonStyles } from "@/components/ui/button";
 import { ColorSwatchPicker } from "@/components/color-swatch-picker";
 import { DateOverrideField, type DateOverrideRow } from "./date-override-field";
 import { DayWindowsField } from "./day-windows-field";
-import { PRESETS, type PresetId, type PresetValues } from "./booking-type-presets";
+import { presetsFor, type PresetId, type PresetValues } from "./booking-type-presets";
+import type { BusinessType } from "@/lib/business/business-type";
 import { buildSummary, formatDuration, readSummaryInput, type Summary } from "./booking-type-summary";
 import { parsePartyDurationRules, type PartyDurationRule } from "@/lib/availability/party-duration";
 
@@ -196,8 +197,11 @@ export function BookingTypeFields({
   menus,
   submitLabel,
   addOns = [],
+  businessType = "HOSPITALITY",
 }: {
   defaults?: BookingTypeDefaults;
+  /** Courses and visits count places, so the table, private hire and pre-order parts are left out. */
+  businessType?: BusinessType;
   /** Every area for this venue, for the area picker. */
   areas: { id: string; name: string }[];
   /** The venue's active pre-order menus. */
@@ -207,12 +211,14 @@ export function BookingTypeFields({
   addOns?: { id: string; name: string; pricePence: number; perGuest: boolean }[];
 }) {
   const [presetId, setPresetId] = useState<PresetId | null>(null);
+  const hospitality = businessType === "HOSPITALITY";
+  const presets = presetsFor(businessType);
 
   if (defaults) {
-    return <FormBody initial={fromSaved(defaults)} editingId={defaults.id} areas={areas} menus={menus} addOns={addOns} submitLabel={submitLabel} />;
+    return <FormBody initial={fromSaved(defaults)} editingId={defaults.id} areas={areas} menus={menus} addOns={addOns} submitLabel={submitLabel} hospitality={hospitality} />;
   }
 
-  const preset = PRESETS.find((p) => p.id === presetId);
+  const preset = presets.find((p) => p.id === presetId);
 
   return (
     <div className="flex flex-col gap-5">
@@ -224,7 +230,7 @@ export function BookingTypeFields({
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {PRESETS.map((p) => {
+          {presets.map((p) => {
             const on = p.id === presetId;
             return (
               <button
@@ -256,6 +262,7 @@ export function BookingTypeFields({
           menus={menus}
           addOns={addOns}
           submitLabel={submitLabel}
+          hospitality={hospitality}
         />
       )}
     </div>
@@ -396,6 +403,16 @@ function Choice({
   );
 }
 
+/** The summary reads "guests" and "stays" for a table; a course or visit has people and a length. */
+function placesWording(line: string): string {
+  return line
+    .replace(/\bguests\b/g, "people")
+    .replace(/\bthe guest picks\b/g, "they pick")
+    .replace(/^Stays (?!until)/, "Lasts ")
+    .replace(/\bshortest stay\b/g, "shortest length")
+    .replace(/\blongest stay\b/g, "longest length");
+}
+
 function FormBody({
   initial,
   editingId,
@@ -403,6 +420,7 @@ function FormBody({
   menus,
   addOns,
   submitLabel,
+  hospitality,
 }: {
   initial: Initial;
   editingId?: string;
@@ -410,12 +428,14 @@ function FormBody({
   menus: { id: string; name: string }[];
   addOns: { id: string; name: string; pricePence: number; perGuest: boolean }[];
   submitLabel: string;
+  hospitality: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const advancedRef = useRef<HTMLDetailsElement>(null);
   const [runsUntilClose, setRunsUntilClose] = useState(initial.runsUntilClose);
   const [depositType, setDepositType] = useState(initial.depositType === "NONE" && initial.noShowFeePounds ? "CARD" : initial.depositType);
-  const [capacityMode, setCapacityMode] = useState(initial.capacityMode);
+  // Without tables every type counts places per session.
+  const [capacityMode, setCapacityMode] = useState(hospitality ? initial.capacityMode : "TICKETED");
   // 0 is stored for "always an enquiry" (every party size is bigger than 0),
   // null for "confirm straight away", and a positive number for the old
   // "groups bigger than N" rule.
@@ -434,8 +454,9 @@ function FormBody({
   const recompute = useCallback(() => {
     const form = rootRef.current?.closest("form");
     if (!form) return;
-    setSummary(buildSummary(readSummaryInput(new FormData(form), areas, menus, addOns)));
-  }, [areas, menus, addOns]);
+    const built = buildSummary(readSummaryInput(new FormData(form), areas, menus, addOns));
+    setSummary(hospitality ? built : { lines: built.lines.map(placesWording), warnings: built.warnings.map(placesWording) });
+  }, [areas, menus, addOns, hospitality]);
   const schedule = useCallback(() => {
     setTimeout(recompute, 0);
   }, [recompute]);
@@ -515,7 +536,7 @@ function FormBody({
               <span className="text-sm font-medium text-zinc-800">Show on the booking page</span>
             </span>
           </label>
-          <label className="flex items-start gap-2.5">
+          <label className="flex items-start gap-2.5" hidden={!hospitality}>
             <input
               type="checkbox"
               name="isPrivateHireType"
@@ -528,7 +549,7 @@ function FormBody({
               </span>
             </span>
           </label>
-          <label className="flex items-start gap-2.5">
+          <label className="flex items-start gap-2.5" hidden={!hospitality}>
             <input
               type="checkbox"
               name="requiresAgeConfirmation"
@@ -551,11 +572,14 @@ function FormBody({
             <Field label="Largest group">
               <input type="number" name="maxPartySize" min={1} required defaultValue={initial.maxPartySize} className={`${inputClass} w-28`} />
             </Field>
-            <span className="pb-2 text-sm text-zinc-500">guests</span>
+            <span className="pb-2 text-sm text-zinc-500">{hospitality ? "guests" : "people per booking"}</span>
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium text-zinc-800">How places are counted</span>
+            <span className="text-sm font-medium text-zinc-800" hidden={!hospitality}>How places are counted</span>
+            {!hospitality && <input type="hidden" name="capacityMode" value="TICKETED" />}
+            {hospitality && (
+            <>
             <Choice
               name="capacityMode"
               value="TABLES"
@@ -571,6 +595,8 @@ function FormBody({
               title="Places per session"
               detail="Sold by headcount up to a limit, no tables. Set a price per guest under Payment."
             />
+            </>
+            )}
             <div hidden={capacityMode !== "TICKETED"} className="ml-1">
               <Field label="Places per session">
                 <input type="number" name="ticketCapacity" min={1} defaultValue={initial.ticketCapacity ?? ""} className={`${inputClass} w-28`} />
@@ -578,7 +604,7 @@ function FormBody({
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5">
+          <label className="flex items-start gap-2.5" hidden={!hospitality}>
             <input
               type="checkbox"
               name="runsUntilClose"
@@ -594,7 +620,7 @@ function FormBody({
           {/* Still submitted when hidden: the actions need valid lengths either way. */}
           <div hidden={runsUntilClose} className="flex flex-col gap-1">
             <div className="flex flex-wrap items-end gap-3">
-              <Field label="Shortest stay">
+              <Field label={hospitality ? "Shortest stay" : "Shortest length"}>
                 <select name="minDurationMinutes" defaultValue={initial.minDurationMinutes} className={selectClass}>
                   {durations.map((m) => (
                     <option key={m} value={m}>
@@ -603,7 +629,7 @@ function FormBody({
                   ))}
                 </select>
               </Field>
-              <Field label="Longest stay" hint="Set both the same for a fixed length. If they differ, the guest picks how long when booking.">
+              <Field label={hospitality ? "Longest stay" : "Longest length"} hint="Set both the same for a fixed length. If they differ, the guest picks how long when booking.">
                 <select name="maxDurationMinutes" defaultValue={initial.maxDurationMinutes} className={selectClass}>
                   {durations.map((m) => (
                     <option key={m} value={m}>
@@ -793,7 +819,7 @@ function FormBody({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" hidden={!hospitality}>
             <span className="text-sm font-medium text-zinc-800">
               Minimum spend
               <InfoTip>Shown to guests when they book.</InfoTip>
@@ -814,7 +840,7 @@ function FormBody({
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" hidden={!hospitality}>
             <span className="text-sm font-medium text-zinc-800">Pre-order</span>
             {preOrderMode !== "none" && <input type="hidden" name="requiresPreOrder" value="on" />}
             {preOrderMode === "inFull" && <input type="hidden" name="preOrderPaymentRequired" value="on" />}
@@ -910,7 +936,7 @@ function FormBody({
 
         <Section id="bt-extras" title="Extras">
           {addOns.length === 0 ? (
-            <p className="text-sm text-zinc-500">No extras set up yet. Add things like prosecco on arrival or a birthday cake under Settings, Extras.</p>
+            <p className="text-sm text-zinc-500">No extras set up yet. {hospitality ? "Add things like prosecco on arrival or a birthday cake" : "Add things like a course book or parking"} under Settings, Extras.</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2">
               {addOns.map((a) => (

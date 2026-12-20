@@ -14,6 +14,8 @@ import { getDayNotices } from "@/lib/staff/day-notices";
 import { naturalSortTables } from "@/lib/tables/natural-sort";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getBusinessInfo } from "@/lib/business/get-business-type";
+import { SessionsDay, buildSessions, type SessionBooking } from "./sessions-day";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,7 @@ export default async function DiaryPage({
   // Last night's diary is still "live" in the small hours (a 01:00 close).
   const isLastNight = nextDate === today;
 
-  const [tables, bookingRows, bookingTypes, window, dayInfo, noteRows] = await Promise.all([
+  const [tables, bookingRows, bookingTypes, window, dayInfo, noteRows, business] = await Promise.all([
     prisma.table.findMany({
       where: { venueId: venue.id, active: true },
       // No orderBy here - sorted below with naturalSortTables instead. See
@@ -62,12 +64,26 @@ export default async function DiaryPage({
     prisma.bookingType.findMany({
       where: { venueId: venue.id, active: true },
       orderBy: { sortOrder: "asc" },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        capacityMode: true,
+        ticketCapacity: true,
+        minDurationMinutes: true,
+        earliestBookingTime: true,
+        latestBookingTime: true,
+        availableDaysOfWeek: true,
+        dayWindows: { select: { dayOfWeek: true, earliestBookingTime: true, latestBookingTime: true, minDurationMinutes: true } },
+        dateOverrides: { where: { dateFrom: { lte: date }, dateTo: { gte: date } }, select: { dateFrom: true, dateTo: true, allow: true, startTime: true, endTime: true } },
+      },
     }),
     getDayWindow(venue.id, date),
     getDayNotices(venue.id, date),
     prisma.diaryNote.findMany({ where: { venueId: venue.id, date }, orderBy: { createdAt: "asc" } }),
+    getBusinessInfo(session.companyId),
   ]);
+  const usesTables = business.features.tables;
 
   const timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: venue.timezone, hour: "2-digit", minute: "2-digit" });
   const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: venue.timezone, day: "numeric", month: "short" });
@@ -93,8 +109,9 @@ export default async function DiaryPage({
     maxCovers: t.maxCovers,
   }));
   const flags = await guestFlagsFor(bookingRows);
-  const diaryBookings: DiaryBooking[] = bookingRows.map((b) => ({
+  const diaryBookings: SessionBooking[] = bookingRows.map((b) => ({
     id: b.id,
+    bookingTypeId: b.bookingTypeId,
     customerName: b.customerName,
     partySize: b.partySize,
     status: b.status,
@@ -125,12 +142,12 @@ export default async function DiaryPage({
       <div className="animate-in w-full">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{venue.name} Table diary</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{venue.name} {business.words.diary}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <RefreshButton />
-            <DiaryNewMenu walkIn={{ venueId: venue.id, venueSlug: venue.slug, dateStr, tables: diaryTables, bookingTypes }} />
-            {session.role !== "STAFF" && (
+            <DiaryNewMenu walkIns={usesTables} walkIn={{ venueId: venue.id, venueSlug: venue.slug, dateStr, tables: diaryTables, bookingTypes: bookingTypes.map((t) => ({ id: t.id, name: t.name })) }} />
+            {session.role !== "STAFF" && usesTables && (
               <>
                 <Link href={`/staff/${venue.slug}/floor`} className={buttonStyles("ghost", "sm")}>
                   <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2.25} />
@@ -181,7 +198,15 @@ export default async function DiaryPage({
         />
 
         <div className="mt-6">
-          {tables.length === 0 ? (
+          {!usesTables ? (
+            <SessionsDay
+              venueSlug={venue.slug}
+              sessions={buildSessions(bookingTypes, diaryBookings, date)}
+              closedLabel={window.closed ? `${venue.name} is closed on ${formatDate(date)}.` : `Nothing booked on ${formatDate(date)}.`}
+              person={business.words.person}
+              people={business.words.people}
+            />
+          ) : tables.length === 0 ? (
             <Card className="flex flex-col items-center gap-2 py-10 text-center">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100 text-zinc-400">
                 <CalendarOff className="h-5 w-5" strokeWidth={1.75} />

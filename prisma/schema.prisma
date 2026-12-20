@@ -44,6 +44,12 @@ model Company {
   /// as a switch so a company can be moved back from /hq without a deploy.
   ownMicrosoft365 Boolean @default(false)
 
+  /// What kind of business this is. Decides which parts of the app it sees:
+  /// HOSPITALITY gets tables, floor plans, private hire and pre-orders;
+  /// CLASSES (courses and classes) and VISITS (appointments at the
+  /// customer's own site) book places per session instead of tables.
+  businessType BusinessType @default(HOSPITALITY)
+
   /// The Book Me In licence, kept by HQ. Status is TRIAL, ACTIVE, LAPSED or
   /// CANCELLED. Owners see a reminder 14 days before paidUntil and after it
   /// passes; bookings never stop because of it.
@@ -755,6 +761,12 @@ model BookingType {
 /// "Terrace". `priority` controls fill order for auto-assignment: lower
 /// fills first, so the algorithm exhausts one area's capacity before
 /// spilling a booking into the next, see assignTables in generate-slots.ts.
+enum BusinessType {
+  HOSPITALITY
+  CLASSES
+  VISITS
+}
+
 enum CapacityMode {
   TABLES
   TICKETED

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { HELP_ARTICLES, HELP_GROUPS, articleText, helpArticle } from "@/lib/help/articles";
+import { HELP_GROUPS, articleText, helpArticle } from "@/lib/help/articles";
+import { articlesForLogin } from "@/lib/help/for-login";
 import { mostRead } from "@/lib/help/stats";
 import { Card } from "@/components/ui/card";
 import { HelpSearch } from "./help-search";
@@ -9,9 +10,12 @@ export const dynamic = "force-dynamic";
 
 /** Help opens on the guide: search, the sections and the most read articles. Contacting us comes from an article that didn't help. */
 export default async function HelpHome() {
-  const items = HELP_ARTICLES.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary, text: articleText(a) }));
+  const articles = await articlesForLogin();
+  // A business without tables gets the shorter section descriptions.
+  const plain = !articles.some((x) => x.slug === "tables");
+  const items = articles.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary, text: articleText(a) }));
   const popular = await mostRead(
-    HELP_ARTICLES.map((a) => a.slug),
+    articles.map((a) => a.slug),
     ["getting-started", "taking-bookings", "booking-types", "booking-rules", "booking-details", "diary"],
     6,
   );
@@ -24,12 +28,12 @@ export default async function HelpHome() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
         {HELP_GROUPS.map((g) => {
-          const n = HELP_ARTICLES.filter((a) => a.group === g.name).length;
+          const n = articles.filter((a) => a.group === g.name).length;
           return (
             <Link key={g.slug} href={`/help/g/${g.slug}`}>
               <Card interactive className="flex h-full flex-col gap-1">
                 <span className="text-base font-semibold text-zinc-900">{g.name}</span>
-                <span className="text-sm text-zinc-500">{g.blurb}</span>
+                <span className="text-sm text-zinc-500">{plain ? (g.plainBlurb ?? g.blurb) : g.blurb}</span>
                 <span className="mt-auto pt-3 text-xs text-zinc-400">
                   {n} {n === 1 ? "article" : "articles"}
                 </span>

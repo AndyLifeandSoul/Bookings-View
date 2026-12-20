@@ -8,6 +8,12 @@ export interface BookingTypeOption {
   /// Longer minimum stays for bigger groups (see party-duration.ts). Staff
   /// can still pick any length; this only sets the starting end time.
   partyDurationRules?: PartyDurationRule[];
+  /// Set for a type that counts places per session instead of using tables
+  /// (capacityMode TICKETED): how many places each session has.
+  ticketCapacity?: number | null;
+  /// The set start time, for a type that always starts at the same time
+  /// (a course at 09:00), so the form starts there.
+  setStart?: string | null;
 }
 
 /**
