@@ -43,6 +43,18 @@ model Company {
   /// email (Amazon SES) with replies relayed through reply.bookmein.now. Kept
   /// as a switch so a company can be moved back from /hq without a deploy.
   ownMicrosoft365 Boolean @default(false)
+
+  /// The Book Me In licence, kept by HQ. Status is TRIAL, ACTIVE, LAPSED or
+  /// CANCELLED. Owners see a reminder 14 days before paidUntil and after it
+  /// passes; bookings never stop because of it.
+  licenceStatus      String    @default("ACTIVE")
+  pricePerVenuePence Int       @default(10000)
+  /// Venues on the invoice; null means every active venue.
+  venuesBilled       Int?
+  licenceStartsOn    DateTime? @db.Date
+  paidUntil          DateTime? @db.Date
+  billingName        String?
+  billingEmail       String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -92,6 +104,8 @@ model Company {
   guestListEntries         GuestListEntry[]
   staffUserVenues          StaffUserVenue[]
   staffPasswordResets      StaffPasswordReset[]
+  notes                    CompanyNote[]
+  supportThreads           SupportThread[]
 }
 
 // ---------------------------------------------------------------------------
@@ -289,6 +303,10 @@ model Venue {
   maxCoversPer30Min    Int?
   /// Setup checklist: online booking only opens once this is set.
   onlineBookingLive    Boolean          @default(true)
+  /// When Book Me In HQ checked the venue's setup and switched it on for
+  /// online booking. Guests can only book online once this is set AND
+  /// onlineBookingLive is on (the owner's own pause switch).
+  launchedAt           DateTime?
   addOns               AddOn[]
   waitlist             WaitlistEntry[]
   emailCopies          EmailCopy[]
@@ -2255,4 +2273,115 @@ model RateLimitBucket {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// HQ and support
+// ---------------------------------------------------------------------------
+
+/// A dated note HQ keeps on a company: support history, agreements, anything
+/// worth knowing next time. Only HQ sees these.
+model CompanyNote {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  body       String
+  pinned     Boolean  @default(false)
+  authorName String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+/// What HQ logins did: new companies, licence changes, password resets,
+/// viewing a company as its owner. Belongs to no company.
+model HqEvent {
+  id         String   @id @default(cuid())
+  actorEmail String
+  action     String
+  companyId  String?
+  detail     String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([companyId])
+}
+
+/// One conversation with Book Me In support: a live chat, or a request
+/// from the contact form. Status is OPEN, WAITING (on the venue) or RESOLVED.
+model SupportThread {
+  id             String           @id @default(cuid())
+  companyId      String
+  company        Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  venueId        String?
+  staffUserId    String?
+  requesterName  String
+  requesterEmail String
+  /// CHAT or REQUEST.
+  kind           String
+  /// PROBLEM, QUESTION, CHANGE or BILLING.
+  topic          String
+  subject        String
+  status         String           @default("OPEN")
+  lastMessageAt  DateTime         @default(now())
+  hqReadAt       DateTime?
+  staffReadAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  messages       SupportMessage[]
+
+  @@index([companyId])
+  @@index([status, lastMessageAt])
+}
+
+model SupportMessage {
+  id         String        @id @default(cuid())
+  threadId   String
+  thread     SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  companyId  String
+  fromHq     Boolean       @default(false)
+  authorName String
+  body       String
+  /// An optional screenshot, stored like venue logos.
+  image      Bytes?
+  imageType  String?
+  createdAt  DateTime      @default(now())
+
+  @@index([threadId, createdAt])
+  @@index([companyId])
+}
+
+/// HQ's own settings, one row (id "hq"): who support emails go to, and
+/// whether live chat is switched on.
+model HqSetting {
+  id            String    @id @default("hq")
+  supportEmails String    @default("andy@appright.co.uk")
+  chatOnline    Boolean   @default(false)
+  /// Last time an HQ login had the support inbox open, so chat messages
+  /// are emailed when nobody is watching.
+  hqSeenAt      DateTime?
+  updatedAt     DateTime  @updatedAt
+}
+
+/// "Tell us about your venue" form on the bookmein.now homepage (mirrored
+/// from the guest site, which owns the table). Shown in HQ.
+model WebsiteEnquiry {
+  id            String    @id @default(cuid())
+  name          String
+  role          String
+  company       String
+  venueType     String
+  email         String
+  phone         String
+  venues        String
+  provider      String?
+  runsEvents    String?
+  takesPayments String?
+  message       String?
+  /// When the team email went out (null if it couldn't be sent).
+  emailedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([createdAt])
 }

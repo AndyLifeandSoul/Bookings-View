@@ -3,156 +3,128 @@ import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
+import { hqCompanyRows } from "@/lib/hq/companies";
+import { pounds } from "@/lib/hq/licence";
 import { Card } from "@/components/ui/card";
-import { HqForm } from "./hq-form";
-import { addOwner, createCompany, resetLoginPassword, setCompanyEmail, turnOffLoginTwoStep } from "./actions";
+import { LicenceBadge } from "./licence-badge";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "BookMeIn HQ" };
+export const metadata: Metadata = { title: "Book Me In HQ" };
 
-const field = "rounded-md border border-zinc-300 px-3 py-2 text-sm";
-const GUEST_SITE = (process.env.CUSTOMER_APP_URL || "https://bookmein.now").replace(/\/+$/, "");
+const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-/**
- * BookMeIn HQ: every company on BookMeIn, its venues and its logins, and
- * adding a company with its first owner. The owner then sets the company
- * up from their own admin (venues from Settings, hours, class or booking
- * types, staff). Open only to HQ_ADMIN_EMAILS (see lib/hq/require-hq.ts).
- */
-export default async function HqPage() {
-  const session = await requireHqSession();
-  // Only a company with its own Microsoft 365 set up can be moved onto it.
-  const graphConfigured = !!(process.env.GRAPH_TENANT_ID && process.env.GRAPH_CLIENT_ID && process.env.GRAPH_CLIENT_SECRET);
-  const companies = await asSystem("hq", () =>
-    prisma.company.findMany({
-      orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        ownMicrosoft365: true,
-        venues: { orderBy: { name: "asc" }, select: { id: true, name: true, slug: true, active: true, onlineBookingLive: true } },
-        staffUsers: {
-          orderBy: [{ role: "asc" }, { name: "asc" }],
-          select: { id: true, name: true, email: true, role: true, active: true, totpEnabledAt: true },
-        },
-        _count: { select: { bookings: true } },
-      },
-    }),
+/** HQ at a glance: money, renewals, support waiting and new website enquiries. */
+export default async function HqOverview() {
+  await requireHqSession();
+  const rows = await hqCompanyRows();
+  const [openThreads, enquiries, settings] = await asSystem("hq", () =>
+    Promise.all([
+      prisma.supportThread.findMany({
+        where: { status: { not: "RESOLVED" } },
+        orderBy: { lastMessageAt: "desc" },
+        take: 6,
+        select: { id: true, subject: true, status: true, kind: true, lastMessageAt: true, hqReadAt: true, company: { select: { name: true } } },
+      }),
+      prisma.websiteEnquiry.findMany({ orderBy: { createdAt: "desc" }, take: 5, select: { id: true, name: true, company: true, venues: true, createdAt: true } }),
+      prisma.hqSetting.findUnique({ where: { id: "hq" } }),
+    ]),
   );
+  const paying = rows.filter((r) => r.licenceStatus === "ACTIVE");
+  const mrr = rows.reduce((s, r) => s + r.monthly, 0);
+  const attention = rows.filter((r) => r.reminder || r.licenceStatus === "LAPSED");
+
+  const stats = [
+    { label: "Monthly value", value: pounds(mrr), note: `${paying.length} paying ${paying.length === 1 ? "company" : "companies"}` },
+    { label: "Venues", value: String(rows.reduce((s, r) => s + r.activeVenues, 0)), note: `${rows.reduce((s, r) => s + r.liveVenues, 0)} taking bookings` },
+    { label: "On trial", value: String(rows.filter((r) => r.licenceStatus === "TRIAL").length) },
+    { label: "Support waiting", value: String(openThreads.filter((t) => t.status === "OPEN").length), note: settings?.chatOnline ? "You're online for chat" : "Chat is offline" },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">BookMeIn HQ</h1>
-        <Link href="/admin" className="text-sm text-zinc-500 underline decoration-dotted underline-offset-2">
-          Back to {session.name}&apos;s admin
-        </Link>
+    <div className="flex flex-col gap-8">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Overview</h1>
+        <p className="mt-1 text-sm text-zinc-500">Every company on Book Me In, what they pay, and what needs you.</p>
       </div>
-      <p className="mt-1 text-sm text-zinc-500">
-        Every company on BookMeIn. Add a company and its first owner here; the owner signs in and adds their venues from Settings.
-      </p>
 
-      <div className="mt-6 flex flex-col gap-5">
-        {companies.map((c) => (
-          <Card key={c.id} className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold text-zinc-900">{c.name}</h2>
-              <span className="text-xs text-zinc-500">
-                {c.slug} · {c.venues.length} {c.venues.length === 1 ? "venue" : "venues"} · {c._count.bookings} bookings
-              </span>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Venues</h3>
-              {c.venues.length === 0 ? (
-                <p className="mt-1 text-sm text-zinc-500">None yet. The owner adds them from Settings, Add venue.</p>
-              ) : (
-                <ul className="mt-1 flex flex-col gap-0.5 text-sm">
-                  {c.venues.map((v) => (
-                    <li key={v.id} className="text-zinc-800">
-                      {v.name}{" "}
-                      <a href={`${GUEST_SITE}/book/${v.slug}`} className="text-xs text-zinc-500 underline" target="_blank" rel="noreferrer">
-                        /book/{v.slug}
-                      </a>
-                      <span className="ml-2 text-xs text-zinc-500">
-                        {!v.active ? "paused" : v.onlineBookingLive ? "taking bookings" : "not live yet"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Email</h3>
-              <p className="mt-1 text-sm text-zinc-800">
-                {c.ownMicrosoft365
-                  ? "Sent from each venue's own Microsoft 365 mailbox."
-                  : "Sent by Book Me In (bookings@bookmein.now), replies relayed to the venue's inbox."}
-              </p>
-              {(c.ownMicrosoft365 || graphConfigured) && (
-                <HqForm
-                  action={setCompanyEmail}
-                  hidden={{ companyId: c.id, ownMicrosoft365: c.ownMicrosoft365 ? "off" : "on" }}
-                  submit={c.ownMicrosoft365 ? "Switch to Book Me In email" : "Switch back to own Microsoft 365"}
-                  confirm={
-                    c.ownMicrosoft365
-                      ? `Send ${c.name}'s emails from bookings@bookmein.now from now on?`
-                      : `Send ${c.name}'s emails from its own Microsoft 365 mailboxes again? Replies to emails already sent still come through Book Me In.`
-                  }
-                  className="mt-2 flex flex-col gap-1"
-                />
-              )}
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Logins</h3>
-              <ul className="mt-1 flex flex-col gap-2">
-                {c.staffUsers.map((u) => (
-                  <li key={u.id} className="flex flex-col gap-1 rounded-md border border-zinc-100 px-3 py-2 text-sm">
-                    <span className="text-zinc-800">
-                      {u.name} <span className="text-zinc-500">{u.email}</span>
-                      <span className="ml-2 text-xs text-zinc-500">
-                        {u.role.toLowerCase()}
-                        {!u.active && ", switched off"}
-                        {u.totpEnabledAt ? ", two-step on" : ", two-step not set up"}
-                      </span>
-                    </span>
-                    <div className="flex flex-wrap gap-4">
-                      <HqForm action={resetLoginPassword} hidden={{ id: u.id }} submit="New password" confirm={`Give ${u.name} a new password? They'll be signed out everywhere.`} className="flex flex-col gap-1" />
-                      {u.totpEnabledAt && (
-                        <HqForm action={turnOffLoginTwoStep} hidden={{ id: u.id }} submit="Turn off two-step" confirm={`Turn off two-step sign-in for ${u.name}?`} className="flex flex-col gap-1" />
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <details>
-              <summary className="cursor-pointer text-sm text-zinc-600 underline decoration-dotted underline-offset-2">Add an owner login</summary>
-              <HqForm action={addOwner} hidden={{ companyId: c.id }} submit="Add owner" className="mt-3 flex flex-col gap-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input name="name" required placeholder="Name" className={field} />
-                  <input name="email" type="email" required placeholder="Email (one company per email)" className={field} />
-                </div>
-              </HqForm>
-            </details>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => (
+          <Card key={s.label} className="flex flex-col gap-0.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">{s.label}</span>
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900">{s.value}</span>
+            {s.note && <span className="text-xs text-zinc-500">{s.note}</span>}
           </Card>
         ))}
+      </div>
 
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold text-zinc-900">Add a company</h2>
-          <HqForm action={createCompany} submit="Add company">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input name="name" required placeholder="Company name, as guests see it (e.g. DM Learning)" className={field} />
-              <input name="slug" placeholder="Short name (optional, e.g. dm-learning)" className={field} />
-              <input name="ownerName" required placeholder="Owner's name" className={field} />
-              <input name="ownerEmail" type="email" required placeholder="Owner's email" className={field} />
-            </div>
-          </HqForm>
-        </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <h2 className="text-sm font-semibold text-zinc-900">Licences needing attention</h2>
+          <Card padded={false} className="mt-2 divide-y divide-zinc-100">
+            {attention.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-zinc-500">Nothing due in the next 14 days.</p>
+            ) : (
+              attention.map((r) => (
+                <Link key={r.id} href={`/hq/companies/${r.id}?tab=licence`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50">
+                  <span className="text-sm font-medium text-zinc-900">{r.name}</span>
+                  <span className="flex items-center gap-2 text-xs text-zinc-500">
+                    {r.paidUntil ? `Paid to ${shortDate(r.paidUntil)}` : "No paid-up date"}
+                    <LicenceBadge status={r.licenceStatus} reminder={r.reminder} />
+                  </span>
+                </Link>
+              ))
+            )}
+          </Card>
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900">Support</h2>
+            <Link href="/hq/support" className="text-sm text-[var(--accent)]">
+              All support
+            </Link>
+          </div>
+          <Card padded={false} className="mt-2 divide-y divide-zinc-100">
+            {openThreads.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-zinc-500">Nothing open.</p>
+            ) : (
+              openThreads.map((t) => (
+                <Link key={t.id} href={`/hq/support/${t.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50">
+                  <span className="min-w-0">
+                    <span className={`block truncate text-sm ${!t.hqReadAt || t.hqReadAt < t.lastMessageAt ? "font-semibold text-zinc-900" : "text-zinc-700"}`}>{t.subject}</span>
+                    <span className="block text-xs text-zinc-500">
+                      {t.company.name} · {t.kind === "CHAT" ? "Chat" : "Request"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-zinc-400">{shortDate(t.lastMessageAt)}</span>
+                </Link>
+              ))
+            )}
+          </Card>
+        </section>
+
+        <section className="lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-zinc-900">Latest website enquiries</h2>
+            <Link href="/hq/enquiries" className="text-sm text-[var(--accent)]">
+              All enquiries
+            </Link>
+          </div>
+          <Card padded={false} className="mt-2 divide-y divide-zinc-100">
+            {enquiries.length === 0 ? (
+              <p className="px-4 py-3 text-sm text-zinc-500">None yet.</p>
+            ) : (
+              enquiries.map((e) => (
+                <Link key={e.id} href={`/hq/enquiries#${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50">
+                  <span className="text-sm text-zinc-900">
+                    <span className="font-medium">{e.company}</span> <span className="text-zinc-500">{e.name}, {e.venues} venues</span>
+                  </span>
+                  <span className="text-xs text-zinc-400">{shortDate(e.createdAt)}</span>
+                </Link>
+              ))
+            )}
+          </Card>
+        </section>
       </div>
     </div>
   );

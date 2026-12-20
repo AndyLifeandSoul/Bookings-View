@@ -71,15 +71,24 @@ export default async function SettingsHome({ searchParams }: { searchParams: Pro
             <div>
               <h2 className="text-base font-semibold text-zinc-900">Get {venue.name} ready for bookings</h2>
               <p className="mt-0.5 text-sm text-zinc-500">
-                {requiredLeft === 0
-                  ? "Everything needed is done. Switch on online booking in Booking rules when you're ready."
-                  : `${required.length - requiredLeft} of ${required.length} essentials done.`}
+                {readiness.paused
+                  ? "Online booking is paused. Switch it back on in Booking rules."
+                  : requiredLeft === 0
+                    ? "Everything needed is done. Ask us to go live: we check it over and switch your booking page on."
+                    : `${required.length - requiredLeft} of ${required.length} essentials done. When they're all done, we check it over and switch your booking page on.`}
               </p>
             </div>
-            {requiredLeft === 0 && (
+            {readiness.paused ? (
               <Link href={`/admin/${venue.slug}/rules`} className={buttonStyles("primary", "sm")}>
-                Go live
+                Booking rules
               </Link>
+            ) : (
+              requiredLeft === 0 &&
+              !readiness.launched && (
+                <Link href={`/support?topic=CHANGE&venue=${venue.slug}&subject=${encodeURIComponent(`Please switch ${venue.name} on for online bookings`)}`} className={buttonStyles("primary", "sm")}>
+                  Ask us to go live
+                </Link>
+              )
             )}
           </div>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100">

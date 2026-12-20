@@ -15,7 +15,7 @@ export default async function AdminHomePage() {
   const stats = await getDashboardStats(scope);
   // Until a venue is taking bookings, Home leads with getting one ready.
   const readiness = await Promise.all(venues.map(async (v) => ({ v, r: await venueReadiness(v.id) })));
-  const anyLive = readiness.some(({ r }) => r.live && r.items.every((i) => !i.required || i.done));
+  const anyLive = readiness.some(({ r }) => r.launched);
   const first = readiness[0];
   const firstLeft = first ? first.r.items.filter((i) => i.required && !i.done).length : 0;
 
@@ -39,7 +39,7 @@ export default async function AdminHomePage() {
                 {first
                   ? firstLeft
                     ? `${firstLeft} essential ${firstLeft === 1 ? "step" : "steps"} left. The checklist in Settings takes you through each one.`
-                    : "Everything's ready. Switch on online booking in Booking rules."
+                    : "Everything's ready. Ask us to go live from Settings."
                   : "Add a venue and the checklist will take you through the rest."}
               </p>
             </div>

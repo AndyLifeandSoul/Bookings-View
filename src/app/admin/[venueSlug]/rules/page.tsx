@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/db/client";
 import { requireAdminVenue } from "@/lib/admin/require-admin-venue";
 import { ActionForm } from "@/components/action-form";
@@ -14,7 +15,7 @@ export default async function BookingRulesPage({ params }: { params: Promise<{ v
   const { venue: ref } = await requireAdminVenue(venueSlug);
   const venue = await prisma.venue.findUniqueOrThrow({
     where: { id: ref.id },
-    select: { id: true, bookingCode: true, maxArrivalsPer30Min: true, maxCoversPer30Min: true, refundCutoffHours: true, onlineBookingLive: true, phone: true },
+    select: { id: true, bookingCode: true, maxArrivalsPer30Min: true, maxCoversPer30Min: true, refundCutoffHours: true, onlineBookingLive: true, launchedAt: true, phone: true, slug: true },
   });
 
   return (
@@ -29,17 +30,30 @@ export default async function BookingRulesPage({ params }: { params: Promise<{ v
         <input type="hidden" name="section" value="rules" />
 
         <Block title="Online booking">
-          <label
-            className={`flex items-start gap-3 rounded-xl border p-4 ${venue.onlineBookingLive ? "border-emerald-200 bg-emerald-50/60" : "border-amber-200 bg-amber-50/60"}`}
-          >
-            <input type="checkbox" name="onlineBookingLive" defaultChecked={venue.onlineBookingLive} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-zinc-900">Take bookings online</span>
-              <span className="text-sm text-zinc-600">
-                When this is off, your booking page shows your {venue.phone ? "phone number and " : ""}email instead. Staff can still add bookings in the diary.
+          {venue.launchedAt ? (
+            <label
+              className={`flex items-start gap-3 rounded-xl border p-4 ${venue.onlineBookingLive ? "border-emerald-200 bg-emerald-50/60" : "border-amber-200 bg-amber-50/60"}`}
+            >
+              <input type="checkbox" name="onlineBookingLive" defaultChecked={venue.onlineBookingLive} className="mt-0.5 h-4 w-4 rounded border-zinc-300" />
+              <span className="flex flex-col">
+                <span className="text-sm font-semibold text-zinc-900">Take bookings online</span>
+                <span className="text-sm text-zinc-600">
+                  Untick to pause your booking page, for a refit or a closure. Guests see your {venue.phone ? "phone number and " : ""}email instead, and staff can still add bookings in the diary.
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+          ) : (
+            <>
+              <input type="hidden" name="onlineBookingLive" value={venue.onlineBookingLive ? "on" : ""} />
+              <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
+                Not taking online bookings yet. When the checklist on{" "}
+                <Link href={`/admin/settings?venue=${venue.slug}`} className="font-medium text-[var(--accent)] underline">
+                  Settings
+                </Link>{" "}
+                is done, ask us to go live: we check everything over and switch your booking page on.
+              </p>
+            </>
+          )}
         </Block>
 
         <Block title="Cancellations">

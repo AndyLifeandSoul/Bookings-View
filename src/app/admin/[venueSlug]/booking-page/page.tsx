@@ -64,13 +64,9 @@ export default async function BookingPageSettings({ params }: { params: Promise<
       {!live && (
         <Card className="border-amber-200 bg-amber-50/60">
           <p className="text-sm text-amber-900">
-            Your booking page isn&apos;t taking bookings yet. Finish the checklist on{" "}
+            Your booking page isn&apos;t taking bookings yet. See the checklist on{" "}
             <Link href={`/admin/settings?venue=${venue.slug}`} className="font-semibold underline">
               Settings
-            </Link>
-            , then switch on online booking in{" "}
-            <Link href={`/admin/${venue.slug}/rules`} className="font-semibold underline">
-              Booking rules
             </Link>
             .
           </p>

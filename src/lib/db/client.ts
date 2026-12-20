@@ -33,7 +33,7 @@ if (process.env.NODE_ENV !== "production") {
 const reported = new Set<string>();
 
 /** Tables that belong to no company (sign-in rate limits, the company list itself). */
-const SHARED_MODELS = new Set(["RateLimitBucket", "Company", "EmailSuppression"]);
+const SHARED_MODELS = new Set(["RateLimitBucket", "Company", "EmailSuppression", "WebsiteEnquiry", "HqEvent", "HqSetting"]);
 
 async function observe(model: string | undefined, operation: string) {
   if (!model || SHARED_MODELS.has(model) || explicitScope()) return;

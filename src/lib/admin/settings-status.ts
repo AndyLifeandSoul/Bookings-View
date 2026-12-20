@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/client";
 import { venueReadiness } from "@/lib/admin/readiness";
 import { paymentConnection } from "@/lib/admin/payment-connection";
+import { ownerReminder } from "@/lib/hq/licence";
 
 export type TileTone = "ok" | "warn" | "quiet";
 export interface TileStatus {
@@ -57,9 +58,9 @@ export async function venueTileStatuses(venueId: string): Promise<Record<string,
         ? { text: item("tables")?.done ? "Not needed for your booking types" : "No tables yet", tone: item("tables")?.done ? "quiet" : "warn" }
         : { text: `${plural(tables, "table")}${areas ? ` in ${plural(areas, "area")}` : ""}`, tone: "ok" },
     types: types === 0 ? { text: "Nothing to book yet", tone: "warn" } : { text: `${types} taking bookings`, tone: "ok" },
-    rules: venue.onlineBookingLive
-      ? { text: `Online booking on, free cancellation to ${venue.refundCutoffHours}h`, tone: "ok" }
-      : { text: "Online booking is paused", tone: "warn" },
+    rules: readiness.paused
+      ? { text: "Online booking is paused", tone: "warn" }
+      : { text: `Free cancellation up to ${venue.refundCutoffHours} hours before`, tone: "ok" },
     payments:
       connection.kind === "connected"
         ? { text: connection.live ? "Connected" : "Connected in test mode", tone: connection.live ? "ok" : "warn" }
@@ -72,7 +73,11 @@ export async function venueTileStatuses(venueId: string): Promise<Record<string,
     menus: !menusLinked?.done ? { text: "A booking type needs a menu", tone: "warn" } : menus ? { text: plural(menus, "menu"), tone: "ok" } : { text: "None yet", tone: "quiet" },
     extras: extras ? { text: `${extras} on offer`, tone: "ok" } : { text: "None yet", tone: "quiet" },
     offers: offers ? { text: `${plural(offers, "code")} running`, tone: "ok" } : { text: "None yet", tone: "quiet" },
-    "booking-page": readiness.live ? { text: "Live and taking bookings", tone: "ok" } : { text: "Not live yet", tone: "warn" },
+    "booking-page": readiness.live
+      ? { text: "Live and taking bookings", tone: "ok" }
+      : readiness.paused
+        ? { text: "Paused", tone: "warn" }
+        : { text: "Not live yet", tone: "warn" },
     import: { text: "From another booking system", tone: "quiet" },
   };
 }
@@ -88,5 +93,13 @@ export async function companyTileStatuses(companyId: string): Promise<Record<str
     team: { text: `${plural(logins, "login")}, ${twoStep} with two-step sign-in`, tone: "ok" },
     venues: { text: plural(venues, "venue"), tone: "ok" },
     plan: { text: "Your plan, help and support", tone: "quiet" },
+    ...(await planStatus(companyId)),
   };
+}
+
+async function planStatus(companyId: string): Promise<Record<string, TileStatus>> {
+  const c = await prisma.company.findUnique({ where: { id: companyId }, select: { licenceStatus: true, paidUntil: true, pricePerVenuePence: true, venuesBilled: true } });
+  const r = c ? ownerReminder(c, new Date()) : null;
+  if (!r) return {};
+  return { plan: { text: r.kind === "lapsed" ? "Renewal overdue" : "Renewal due soon", tone: "warn" } };
 }

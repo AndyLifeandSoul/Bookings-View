@@ -17,6 +17,7 @@ import {
   UserCog,
   MessageSquare,
   ShieldCheck,
+  LifeBuoy,
   Building,
   Menu,
   X,
@@ -163,6 +164,13 @@ export function TopBar({
 
         <div className={`flex flex-wrap items-center gap-4 border-t border-zinc-800 pt-3 ${bp.account}`}>
           {rightExtra}
+          <Link
+            href="/support"
+            className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium transition-colors ${pathname.startsWith("/support") || pathname.startsWith("/help") ? "bg-white/10 text-white" : "text-zinc-300 hover:bg-white/10 hover:text-white"}`}
+          >
+            <LifeBuoy className="h-4 w-4" strokeWidth={2} />
+            Help
+          </Link>
           <div className={`text-xs leading-tight ${bp.user}`}>
             <div className="font-medium text-zinc-200">{userName}</div>
             <div className="text-zinc-500">{roleLabel(userRole)}</div>

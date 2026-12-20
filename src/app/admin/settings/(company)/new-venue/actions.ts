@@ -47,7 +47,8 @@ export async function createVenue(formData: FormData): Promise<ActionResult> {
       bookingCode,
       legalEntityName,
       paymentAccountId: account.id,
-      onlineBookingLive: false,
+      // Online booking waits for HQ to check the setup and switch it on (launchedAt).
+      onlineBookingLive: true,
     },
   });
   revalidatePath("/admin/settings");

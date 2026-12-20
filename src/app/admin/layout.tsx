@@ -3,6 +3,7 @@ import { getUnreadMessageCountAllVenues } from "@/lib/staff/get-unread-message-c
 import { TopBar } from "@/components/top-bar";
 import { staffVenueIds } from "@/lib/staff/venue-access";
 import { managerNav } from "@/lib/nav";
+import { AppBanners } from "@/components/app-banners";
 import { isHqEmail } from "@/lib/hq/require-hq";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         userName={session.name}
         userRole={session.role}
       />
+      <AppBanners session={session} />
       <div className="flex-1">{children}</div>
     </>
   );

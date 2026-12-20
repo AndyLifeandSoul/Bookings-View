@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import type { StaffRole } from "@/generated/prisma";
 import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
+import { VIEW_AS_COOKIE, readViewAs } from "@/lib/hq/view-as";
+import { isHqEmail } from "@/lib/hq/is-hq-email";
 
 export const SESSION_COOKIE_NAME = "ls_staff_session";
 
@@ -74,6 +76,8 @@ export interface LiveSession extends StaffSessionClaims {
   needsTwoStep: boolean;
   /** The company this login belongs to. Everything it sees is that company's. */
   companyId: string;
+  /** Set while an HQ login is viewing another company read-only (lib/hq/view-as.ts). */
+  viewingAs?: { companyId: string; companyName: string; ownCompanyId: string };
 }
 
 /**
@@ -126,8 +130,31 @@ export const getCurrentStaffSession = cache(async (): Promise<LiveSession | null
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
-  return loadLiveSession(token);
+  const session = await loadLiveSession(token);
+  if (!session) return null;
+  return withViewAs(session, cookieStore.get(VIEW_AS_COOKIE)?.value);
 });
+
+/**
+ * An HQ login viewing a company sees that company as its owner would. Only
+ * HQ owner logins, only with a genuine cookie they set; proxy.ts makes the
+ * view read-only.
+ */
+async function withViewAs(session: LiveSession, cookie: string | undefined): Promise<LiveSession> {
+  if (!cookie || session.role !== "OWNER" || !isHqEmail(session.email)) return session;
+  const companyId = readViewAs(cookie, session.staffUserId);
+  if (!companyId || companyId === session.companyId) return session;
+  const company = await asSystem("hq-view", () => prisma.company.findUnique({ where: { id: companyId }, select: { id: true, name: true } }));
+  if (!company) return session;
+  return {
+    ...session,
+    companyId: company.id,
+    venueId: null,
+    venueSlug: null,
+    venueName: null,
+    viewingAs: { companyId: company.id, companyName: company.name, ownCompanyId: session.companyId },
+  };
+}
 
 export function sessionCookieOptions() {
   return {

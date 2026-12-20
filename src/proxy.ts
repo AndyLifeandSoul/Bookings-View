@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME, loadLiveSession } from "@/lib/auth/session";
+import { VIEW_AS_COOKIE, allowedWhileViewing } from "@/lib/hq/view-as";
 
 /**
  * This whole app is the staff/admin surface — unlike lifeandsoul-bookings
@@ -84,6 +85,11 @@ export async function proxy(request: NextRequest) {
       return NextResponse.json({ error: "Set up two-step sign-in first." }, { status: 403 });
     }
     return NextResponse.redirect(new URL("/account/security?required=1", request.url));
+  }
+
+  // HQ viewing a company as its owner: look, don't touch (lib/hq/view-as.ts).
+  if (request.cookies.get(VIEW_AS_COOKIE) && !allowedWhileViewing(request.method, pathname)) {
+    return NextResponse.json({ error: "HQ is viewing this company read-only. Exit the view to make changes." }, { status: 403 });
   }
 
   // Admin covers venue/booking-type/hours/menu configuration — deliberately

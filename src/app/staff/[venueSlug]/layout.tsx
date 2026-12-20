@@ -5,6 +5,7 @@ import { getPendingEnquiryCount } from "@/lib/staff/get-pending-enquiry-count";
 import { getAttentionCounts } from "@/lib/staff/get-attention-counts";
 import { TopBar } from "@/components/top-bar";
 import { managerNav } from "@/lib/nav";
+import { AppBanners } from "@/components/app-banners";
 import { isHqEmail } from "@/lib/hq/require-hq";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
@@ -66,6 +67,7 @@ export default async function StaffVenueLayout({
           </div>
         }
       />
+      <AppBanners session={session} />
       <div className="flex-1">{children}</div>
       {modal}
     </StaffNameProvider>

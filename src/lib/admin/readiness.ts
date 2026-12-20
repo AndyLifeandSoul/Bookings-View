@@ -16,7 +16,7 @@ export interface ReadinessItem {
  * worked out from its settings. Shared by the Go live page and the venue
  * picker's progress line.
  */
-export async function venueReadiness(venueId: string): Promise<{ items: ReadinessItem[]; live: boolean; slug: string }> {
+export async function venueReadiness(venueId: string): Promise<{ items: ReadinessItem[]; live: boolean; launched: boolean; paused: boolean; slug: string }> {
   const venue = await prisma.venue.findUniqueOrThrow({
     where: { id: venueId },
     select: {
@@ -32,6 +32,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       paymentAccountId: true,
       googleReviewUrl: true,
       onlineBookingLive: true,
+      launchedAt: true,
       openingHours: { select: { dayOfWeek: true } },
       tables: { where: { active: true }, select: { id: true } },
       bookingTypes: {
@@ -125,5 +126,7 @@ export async function venueReadiness(venueId: string): Promise<{ items: Readines
       href: `${base}/details`,
     },
   ];
-  return { items, live: venue.onlineBookingLive, slug: venue.slug };
+  // Live = switched on by HQ (launchedAt) and not paused by the venue.
+  const launched = !!venue.launchedAt;
+  return { items, live: launched && venue.onlineBookingLive, launched, paused: launched && !venue.onlineBookingLive, slug: venue.slug };
 }
