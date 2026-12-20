@@ -69,6 +69,8 @@ export async function sendViaSes(params: {
   html?: string;
   replyTo?: string | null;
   bookingId?: string | null;
+  /** Files to attach, like an invoice PDF. */
+  attachments?: { fileName: string; contentType: string; content: Uint8Array }[];
 }): Promise<SesResult> {
   if (!sesConfigured()) return { ok: false, error: "Email isn't configured yet." };
   try {
@@ -86,6 +88,17 @@ export async function sendViaSes(params: {
               Text: { Data: params.text, Charset: "UTF-8" },
               ...(params.html ? { Html: { Data: params.html, Charset: "UTF-8" } } : {}),
             },
+            ...(params.attachments?.length
+              ? {
+                  Attachments: params.attachments.map((a) => ({
+                    FileName: a.fileName,
+                    ContentType: a.contentType,
+                    RawContent: a.content,
+                    ContentDisposition: "ATTACHMENT" as const,
+                    ContentTransferEncoding: "BASE64" as const,
+                  })),
+                }
+              : {}),
           },
         },
       }),

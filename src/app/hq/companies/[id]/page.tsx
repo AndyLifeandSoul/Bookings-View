@@ -14,6 +14,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { HqForm } from "../../hq-form";
 import { LicenceBadge } from "../../licence-badge";
 import { TestPaymentButton } from "./test-payment-button";
+import { InvoicesTab } from "./invoices-tab";
 import { addCompanyNote, addOwner, deleteCompanyNote, resetLoginPassword, saveLicence, setCompanyEmail, startViewAs, toggleNotePin, turnOffLoginTwoStep } from "../../actions";
 import { checkVenuePaymentTest, connectVenuePayments, saveLegalName, setVenueLaunched } from "../../payment-actions";
 
@@ -24,6 +25,7 @@ const GUEST_SITE = (process.env.CUSTOMER_APP_URL || "https://bookmein.now").repl
 const TABS = [
   ["venues", "Venues and go live"],
   ["licence", "Licence"],
+  ["invoices", "Invoices"],
   ["payments", "Payments"],
   ["notes", "Notes"],
   ["support", "Support"],
@@ -243,6 +245,12 @@ export default async function HqCompanyPage({ params, searchParams }: { params: 
             </div>
           </HqForm>
         </Card>
+      )}
+
+      {tab === "invoices" && (
+        <InvoicesTab
+          company={{ id: company.id, name: company.name, billingName: company.billingName, billingEmail: company.billingEmail, paidUntil: company.paidUntil, pricePerVenuePence: company.pricePerVenuePence, venuesBilled: company.venuesBilled, activeVenues }}
+        />
       )}
 
       {tab === "payments" && (

@@ -106,6 +106,7 @@ model Company {
   staffPasswordResets      StaffPasswordReset[]
   notes                    CompanyNote[]
   supportThreads           SupportThread[]
+  invoices                 Invoice[]
 }
 
 // ---------------------------------------------------------------------------
@@ -2361,7 +2362,39 @@ model HqSetting {
   /// Last time an HQ login had the support inbox open, so chat messages
   /// are emailed when nobody is watching.
   hqSeenAt      DateTime?
+  /// Printed at the foot of every invoice: how to pay (bank details,
+  /// payment terms). Typed in HQ settings.
+  invoicePaymentText String?
   updatedAt     DateTime  @updatedAt
+}
+
+/// An invoice HQ sent a company for Book Me In. Lines are
+/// [{ description, quantity, unitPence }]. Status is SENT, PAID or VOID;
+/// "overdue" is a SENT invoice past dueOn. Marking one paid moves the
+/// company's paidUntil to periodEnd.
+model Invoice {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  number      String    @unique
+  issuedOn    DateTime  @db.Date
+  dueOn       DateTime  @db.Date
+  periodStart DateTime  @db.Date
+  periodEnd   DateTime  @db.Date
+  lines       Json
+  totalPence  Int
+  status      String    @default("SENT")
+  billingName  String?
+  billingEmail String?
+  sentAt      DateTime?
+  paidOn      DateTime? @db.Date
+  notes       String?
+  createdBy   String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([status, dueOn])
 }
 
 /// "Tell us about your venue" form on the bookmein.now homepage (mirrored

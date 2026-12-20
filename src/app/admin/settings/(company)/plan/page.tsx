@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { LICENCE_LABEL, monthlyPence, ownerReminder, pounds, type LicenceStatus } from "@/lib/hq/licence";
 import { SUPPORT_HOURS_TEXT } from "@/lib/support/hours";
+import { fmtDate, fmtMoney, invoiceStatusLabel } from "@/lib/invoices/invoice";
 import { SettingsHeader, Block } from "@/components/settings-ui";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -23,6 +24,12 @@ export default async function PlanPage() {
     }),
   );
   const reminder = ownerReminder(company, new Date());
+  const invoices =
+    session.role === "OWNER"
+      ? await asSystem("plan", () =>
+          prisma.invoice.findMany({ where: { companyId: session.companyId, status: { not: "VOID" } }, orderBy: { issuedOn: "desc" }, take: 24, select: { id: true, number: true, issuedOn: true, dueOn: true, periodStart: true, periodEnd: true, totalPence: true, status: true } }),
+        )
+      : [];
   const monthly = monthlyPence(company, company._count.venues);
   const venues = company.venuesBilled ?? company._count.venues;
   const isOwner = session.role === "OWNER";
@@ -66,6 +73,27 @@ export default async function PlanPage() {
             </Link>
             . Your bookings never stop because of a payment date.
           </p>
+        </Block>
+      )}
+      {isOwner && invoices.length > 0 && (
+        <Block title="Invoices">
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {invoices.map((i) => {
+              const label = invoiceStatusLabel(i.status, i.dueOn, new Date());
+              return (
+                <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <a href={`/api/invoices/${i.id}`} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent)] hover:underline">
+                    {i.number}
+                  </a>
+                  <span className="text-zinc-500">
+                    {fmtDate(i.periodStart)} to {fmtDate(i.periodEnd)}
+                  </span>
+                  <span className="tabular-nums text-zinc-800">{fmtMoney(i.totalPence)}</span>
+                  <Badge variant={label === "Paid" ? "success" : label === "Overdue" ? "danger" : "info"}>{label === "Sent" ? `Due ${fmtDate(i.dueOn)}` : label}</Badge>
+                </li>
+              );
+            })}
+          </ul>
         </Block>
       )}
       <Block title="Getting help" note={SUPPORT_HOURS_TEXT}>

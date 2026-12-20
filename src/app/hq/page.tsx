@@ -5,6 +5,7 @@ import { asSystem } from "@/lib/db/company-context";
 import { requireHqSession } from "@/lib/hq/require-hq";
 import { hqCompanyRows } from "@/lib/hq/companies";
 import { pounds } from "@/lib/hq/licence";
+import { fmtMoney, isOverdue } from "@/lib/invoices/invoice";
 import { Card } from "@/components/ui/card";
 import { LicenceBadge } from "./licence-badge";
 
@@ -17,7 +18,7 @@ const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", m
 export default async function HqOverview() {
   await requireHqSession();
   const rows = await hqCompanyRows();
-  const [openThreads, enquiries, settings] = await asSystem("hq", () =>
+  const [openThreads, enquiries, settings, unpaid] = await asSystem("hq", () =>
     Promise.all([
       prisma.supportThread.findMany({
         where: { status: { not: "RESOLVED" } },
@@ -27,8 +28,11 @@ export default async function HqOverview() {
       }),
       prisma.websiteEnquiry.findMany({ orderBy: { createdAt: "desc" }, take: 5, select: { id: true, name: true, company: true, venues: true, createdAt: true } }),
       prisma.hqSetting.findUnique({ where: { id: "hq" } }),
+      prisma.invoice.findMany({ where: { status: "SENT" }, orderBy: { dueOn: "asc" }, select: { id: true, number: true, dueOn: true, totalPence: true, company: { select: { id: true, name: true } } } }),
     ]),
   );
+  const today = new Date();
+  const overdue = unpaid.filter((i) => isOverdue("SENT", i.dueOn, today));
   const paying = rows.filter((r) => r.licenceStatus === "ACTIVE");
   const mrr = rows.reduce((s, r) => s + r.monthly, 0);
   const attention = rows.filter((r) => r.reminder || r.licenceStatus === "LAPSED");
@@ -36,7 +40,7 @@ export default async function HqOverview() {
   const stats = [
     { label: "Monthly value", value: pounds(mrr), note: `${paying.length} paying ${paying.length === 1 ? "company" : "companies"}` },
     { label: "Venues", value: String(rows.reduce((s, r) => s + r.activeVenues, 0)), note: `${rows.reduce((s, r) => s + r.liveVenues, 0)} taking bookings` },
-    { label: "On trial", value: String(rows.filter((r) => r.licenceStatus === "TRIAL").length) },
+    { label: "Unpaid invoices", value: fmtMoney(unpaid.reduce((t, i) => t + i.totalPence, 0)), note: overdue.length ? `${overdue.length} overdue` : `${unpaid.length} waiting, none overdue` },
     { label: "Support waiting", value: String(openThreads.filter((t) => t.status === "OPEN").length), note: settings?.chatOnline ? "You're online for chat" : "Chat is offline" },
   ];
 
@@ -76,6 +80,24 @@ export default async function HqOverview() {
             )}
           </Card>
         </section>
+
+        {overdue.length > 0 && (
+          <section className="lg:col-span-2">
+            <h2 className="text-sm font-semibold text-zinc-900">Overdue invoices</h2>
+            <Card padded={false} className="mt-2 divide-y divide-zinc-100">
+              {overdue.map((i) => (
+                <Link key={i.id} href={`/hq/companies/${i.company.id}?tab=invoices`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50">
+                  <span className="text-sm text-zinc-900">
+                    <span className="font-medium">{i.company.name}</span> <span className="text-zinc-500">{i.number}</span>
+                  </span>
+                  <span className="text-xs text-red-700">
+                    {fmtMoney(i.totalPence)}, due {shortDate(i.dueOn)}
+                  </span>
+                </Link>
+              ))}
+            </Card>
+          </section>
+        )}
 
         <section>
           <div className="flex items-center justify-between">

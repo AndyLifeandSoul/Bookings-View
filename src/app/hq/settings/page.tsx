@@ -4,6 +4,7 @@ import { requireHqSession } from "@/lib/hq/require-hq";
 import { Card } from "@/components/ui/card";
 import { HqForm } from "../hq-form";
 import { saveHqSettings } from "../actions";
+import { saveInvoicePaymentText } from "../invoice-actions";
 import { ChatSwitch } from "../chat-switch";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,13 @@ export default async function HqSettingsPage() {
         <p className="text-sm text-zinc-500">New requests, and chat messages sent while nobody has Support open, are emailed here. Separate several with commas.</p>
         <HqForm action={saveHqSettings} submit="Save">
           <input name="supportEmails" defaultValue={settings?.supportEmails ?? "andy@appright.co.uk"} className="rounded-md border border-zinc-300 px-3 py-2 text-sm" />
+        </HqForm>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <h2 className="text-base font-semibold text-zinc-900">On every invoice</h2>
+        <p className="text-sm text-zinc-500">How to pay: your bank details and payment terms. Printed under &quot;How to pay&quot; on every invoice PDF, including old ones when they&apos;re downloaded again.</p>
+        <HqForm action={saveInvoicePaymentText} submit="Save">
+          <textarea name="invoicePaymentText" rows={4} defaultValue={settings?.invoicePaymentText ?? ""} placeholder="Bank transfer to Appright Ltd, sort code ..., account ..., quoting the invoice number." className="rounded-md border border-zinc-300 px-3 py-2 text-sm" />
         </HqForm>
       </Card>
     </div>
