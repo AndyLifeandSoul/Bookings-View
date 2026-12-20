@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { TopBar } from "@/components/top-bar";
 import { managerNav } from "@/lib/nav";
-import { isHqEmail } from "@/lib/hq/is-hq-email";
+import { isHq } from "@/lib/hq/is-hq-email";
 import { AppBanners } from "@/components/app-banners";
 import { prisma } from "@/lib/db/client";
 import { HelpTabs } from "../help/help-tabs";
@@ -25,7 +25,7 @@ export default async function SupportLayout({ children }: { children: React.Reac
           { href: `/staff/${v}/guest-list`, label: "Guest list", icon: "guestlist" as const },
           { href: `/staff/${v}/messages`, label: "Messages", icon: "messages" as const },
         ]
-      : managerNav({ unread: 0, isHq: session.role === "OWNER" && isHqEmail(session.email) });
+      : managerNav({ unread: 0, isHq: await isHq(session) });
   return (
     <>
       <TopBar navItems={nav} userName={session.name} userRole={session.role} />

@@ -5,7 +5,7 @@ import { staffVenueIds } from "@/lib/staff/venue-access";
 import { managerNav } from "@/lib/nav";
 import { AppBanners } from "@/components/app-banners";
 import { ChatLauncher } from "@/components/support/chat-launcher";
-import { isHqEmail } from "@/lib/hq/require-hq";
+import { isHq } from "@/lib/hq/require-hq";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <>
       <TopBar
-        navItems={managerNav({ unread: unreadCount, isHq: session.role === "OWNER" && isHqEmail(session.email) })}
+        navItems={managerNav({ unread: unreadCount, isHq: await isHq(session) })}
         userName={session.name}
         userRole={session.role}
       />

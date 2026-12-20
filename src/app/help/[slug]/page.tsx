@@ -8,7 +8,7 @@ import { recordHelpView } from "@/lib/help/stats";
 import { chatIsOpen } from "@/lib/support/chat";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { articlesForLogin } from "@/lib/help/for-login";
-import { isHqEmail } from "@/lib/hq/is-hq-email";
+import { isHq } from "@/lib/hq/is-hq-email";
 import { buttonStyles } from "@/components/ui/button";
 import { DidThisHelp } from "./did-this-help";
 
@@ -66,7 +66,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const article = helpArticle(slug);
   if (!article) notFound();
   const session = await getCurrentStaffSession();
-  const isVenue = !!session && !session.viewingAs && !isHqEmail(session.email);
+  const isVenue = !!session && !session.viewingAs && !(await isHq(session));
   const [chatOpen] = await Promise.all([chatIsOpen(), isVenue ? recordHelpView(slug) : Promise.resolve()]);
   const sizes = imageSizes();
   const shown = new Set((await articlesForLogin()).map((a) => a.slug));

@@ -2371,6 +2371,17 @@ model SupportMessage {
 
 /// HQ's own settings, one row (id "hq"): who support emails go to, and
 /// whether live chat is switched on.
+/// Someone added to BookMeIn HQ from HQ settings, on top of the root
+/// logins listed in HQ_ADMIN_EMAILS (Railway). Tied to the login itself,
+/// not an email, so a login made later with the same email never inherits
+/// HQ. Only owner logins with two-step sign-in can open HQ.
+model HqMember {
+  id          String   @id @default(cuid())
+  staffUserId String   @unique
+  addedBy     String
+  createdAt   DateTime @default(now())
+}
+
 model HqSetting {
   id            String    @id @default("hq")
   supportEmails String    @default("andy@appright.co.uk")

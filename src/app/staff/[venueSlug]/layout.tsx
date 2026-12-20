@@ -7,7 +7,7 @@ import { TopBar } from "@/components/top-bar";
 import { managerNav } from "@/lib/nav";
 import { AppBanners } from "@/components/app-banners";
 import { ChatLauncher } from "@/components/support/chat-launcher";
-import { isHqEmail } from "@/lib/hq/require-hq";
+import { isHq } from "@/lib/hq/require-hq";
 import { VenueSwitcher } from "@/components/venue-switcher";
 import { StaffNameProvider } from "@/components/staff-name";
 import { getBusinessInfo } from "@/lib/business/get-business-type";
@@ -58,7 +58,7 @@ export default async function StaffVenueLayout({
                 ...(business.features.guestList ? [{ href: `/staff/${venue.slug}/guest-list`, label: "Guest list", icon: "guestlist" as const }] : []),
                 { href: `/staff/${venue.slug}/messages`, label: unreadCount > 0 ? `Messages (${unreadCount})` : "Messages", icon: "messages" },
               ]
-            : managerNav({ venueSlug: venue.slug, unread: unreadCount, enquiries: enquiryCount, isHq: session.role === "OWNER" && isHqEmail(session.email) })
+            : managerNav({ venueSlug: venue.slug, unread: unreadCount, enquiries: enquiryCount, isHq: await isHq(session) })
         }
         userName={session.name}
         userRole={session.role}

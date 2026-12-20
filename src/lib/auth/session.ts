@@ -5,7 +5,7 @@ import type { StaffRole } from "@/generated/prisma";
 import { prisma } from "@/lib/db/client";
 import { asSystem } from "@/lib/db/company-context";
 import { VIEW_AS_COOKIE, readViewAs } from "@/lib/hq/view-as";
-import { isHqEmail } from "@/lib/hq/is-hq-email";
+import { isHq } from "@/lib/hq/is-hq-email";
 
 export const SESSION_COOKIE_NAME = "ls_staff_session";
 
@@ -141,7 +141,7 @@ export const getCurrentStaffSession = cache(async (): Promise<LiveSession | null
  * view read-only.
  */
 async function withViewAs(session: LiveSession, cookie: string | undefined): Promise<LiveSession> {
-  if (!cookie || session.role !== "OWNER" || !isHqEmail(session.email)) return session;
+  if (!cookie || !(await isHq(session))) return session;
   const companyId = readViewAs(cookie, session.staffUserId);
   if (!companyId || companyId === session.companyId) return session;
   const company = await asSystem("hq-view", () => prisma.company.findUnique({ where: { id: companyId }, select: { id: true, name: true } }));
