@@ -1,0 +1,162 @@
+{
+ "start-checklist": {
+  "w": 900,
+  "h": 358
+ },
+ "start-tiles": {
+  "w": 900,
+  "h": 200
+ },
+ "diary-dates": {
+  "w": 900,
+  "h": 200
+ },
+ "diary-zoom": {
+  "w": 900,
+  "h": 200
+ },
+ "diary-booking": {
+  "w": 567,
+  "h": 260
+ },
+ "diary-toolbar": {
+  "w": 603,
+  "h": 200
+ },
+ "new-menu": {
+  "w": 560,
+  "h": 258
+ },
+ "new-booking-finish": {
+  "w": 686,
+  "h": 206
+ },
+ "booking-checkin": {
+  "w": 560,
+  "h": 200
+ },
+ "booking-save": {
+  "w": 799,
+  "h": 200
+ },
+ "booking-payment": {
+  "w": 711,
+  "h": 408
+ },
+ "enquiries-board": {
+  "w": 900,
+  "h": 468
+ },
+ "floor-plan-live": {
+  "w": 1440,
+  "h": 336
+ },
+ "guestlist-add": {
+  "w": 900,
+  "h": 330
+ },
+ "profile-contact": {
+  "w": 900,
+  "h": 422
+ },
+ "profile-look": {
+  "w": 900,
+  "h": 496
+ },
+ "hours-week": {
+  "w": 900,
+  "h": 620
+ },
+ "hours-special": {
+  "w": 1110,
+  "h": 488
+ },
+ "tables-areas": {
+  "w": 900,
+  "h": 557
+ },
+ "tables-grid": {
+  "w": 900,
+  "h": 520
+ },
+ "tables-combos": {
+  "w": 900,
+  "h": 620
+ },
+ "floorplan-edit": {
+  "w": 900,
+  "h": 600
+ },
+ "bt-presets": {
+  "w": 900,
+  "h": 306
+ },
+ "bt-sections": {
+  "w": 1160,
+  "h": 200
+ },
+ "bt-summary": {
+  "w": 560,
+  "h": 542
+ },
+ "rules-online": {
+  "w": 1110,
+  "h": 208
+ },
+ "rules-cancel": {
+  "w": 900,
+  "h": 220
+ },
+ "rules-busy": {
+  "w": 1110,
+  "h": 220
+ },
+ "payments-status": {
+  "w": 900,
+  "h": 214
+ },
+ "emails-alerts": {
+  "w": 900,
+  "h": 386
+ },
+ "emails-copy": {
+  "w": 900,
+  "h": 518
+ },
+ "extras-add": {
+  "w": 900,
+  "h": 481
+ },
+ "offers-new": {
+  "w": 900,
+  "h": 404
+ },
+ "customers-filters": {
+  "w": 900,
+  "h": 200
+ },
+ "customers-marketing": {
+  "w": 900,
+  "h": 200
+ },
+ "bp-links": {
+  "w": 900,
+  "h": 560
+ },
+ "bp-embed": {
+  "w": 900,
+  "h": 338
+ },
+ "import-start": {
+  "w": 1110,
+  "h": 320
+ },
+ "team-new": {
+  "w": 900,
+  "h": 332
+ },
+ "venues-new": {
+  "w": 782,
+  "h": 470
+ }
+}

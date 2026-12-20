@@ -698,7 +698,7 @@ export async function BookingDetailsBody({
             ) : menus.length === 0 ? (
               <Card className="mt-3">
                 <p className="text-sm text-zinc-500">
-                  This venue has no pre-order menus set up yet, see Menus in Admin.
+                  This venue has no pre-order menus set up yet. A manager can add them in Settings, Food and drink menus.
                 </p>
               </Card>
             ) : booking.preOrderInvite ? (

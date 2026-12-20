@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { HELP_ARTICLES, HELP_GROUPS, helpArticle } from "@/lib/help/articles";
+import { HELP_ARTICLES, HELP_GROUPS, articleText, helpArticle } from "@/lib/help/articles";
 import { mostRead } from "@/lib/help/stats";
 import { Card } from "@/components/ui/card";
 import { HelpSearch } from "./help-search";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Help opens on the guide: search, the sections and the most read articles. Contacting us comes from an article that didn't help. */
 export default async function HelpHome() {
-  const items = HELP_ARTICLES.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary, text: a.sections.map((s) => `${s.heading} ${s.body.join(" ")} ${s.example ?? ""}`).join(" ") }));
+  const items = HELP_ARTICLES.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary, text: articleText(a) }));
   const popular = await mostRead(
     HELP_ARTICLES.map((a) => a.slug),
     ["getting-started", "taking-bookings", "booking-types", "booking-rules", "booking-details", "diary"],

@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { helpFeedback } from "../help-actions";
+import { useState } from "react";
 
 /** "Did this solve it?" A no opens the ways to reach us: chat when it's open, otherwise a request. */
 export function DidThisHelp({ slug, title, chatOpen }: { slug: string; title: string; chatOpen: boolean }) {
   const [answer, setAnswer] = useState<"yes" | "no" | null>(null);
-  const [, start] = useTransition();
   const pick = (yes: boolean) => {
     setAnswer(yes ? "yes" : "no");
-    start(() => helpFeedback(slug, yes));
+    // Counted in the background; if it can't be (signed out, HQ viewing as a venue), nothing changes on screen.
+    fetch("/api/help/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, helpful: yes }) }).catch(() => {});
   };
   return (
     <div className="flex flex-col gap-3 px-5 py-4">

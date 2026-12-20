@@ -22,7 +22,7 @@ export default async function NewVenuePage() {
 
   return (
     <div className="max-w-3xl">
-      <SettingsHeader title="Add a venue" intro="The basics to get it started. Online booking stays off until you switch it on, and the checklist on Settings walks you through the rest." help="venues" />
+      <SettingsHeader title="Add a venue" intro="The basics to get it started. The checklist on Settings walks you through the rest, then we check it over and switch online booking on." help="venues" />
       <Card>
         <ActionForm action={createVenue} className="flex flex-col gap-5">
           <VenueNameFields bookingBase={base} />

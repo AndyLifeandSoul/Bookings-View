@@ -45,5 +45,6 @@ export function readViewAs(value: string | undefined, staffUserId: string, nowSe
 /** Requests that change nothing, or that leave the view: everything else is refused while viewing. */
 export function allowedWhileViewing(method: string, pathname: string): boolean {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
-  return pathname.startsWith("/hq") || pathname === "/api/auth/logout";
+  // Help feedback changes nothing for the venue; it's simply not counted while HQ is looking.
+  return pathname.startsWith("/hq") || pathname === "/api/auth/logout" || pathname === "/api/help/feedback";
 }
