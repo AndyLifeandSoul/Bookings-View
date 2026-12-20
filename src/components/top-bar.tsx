@@ -155,7 +155,8 @@ export function TopBar({
                     : "text-zinc-300 hover:bg-zinc-800 hover:text-white"
                 }`}
               >
-                {Icon && <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />}
+                {/* With a long bar, laptop widths drop the icons so it stays on one line. */}
+                {Icon && <Icon className={`h-3.5 w-3.5 ${navItems.length > 6 ? "xl:hidden min-[1440px]:block" : ""}`} strokeWidth={2.25} />}
                 {item.label}
               </Link>
             );
