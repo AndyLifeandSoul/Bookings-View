@@ -3,13 +3,16 @@
  * demo venue on a local copy of the app. Run with the staff app on
  * http://localhost:3100 and the demo data loaded:
  *
- *   HELP_EMAIL=... HELP_PASSWORD=... node scripts/help-shots.js
+ *   HELP_EMAIL=... HELP_PASSWORD=... node scripts/help-shots.mjs
  *
  * Text that would give away a real business or a test address is swapped
  * for the demo's before each picture.
  */
-const { chromium } = require("playwright");
-const path = require("path");
+import { chromium } from "playwright";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const BASE = process.env.HELP_BASE || "http://localhost:3100";
 const OUT = path.join(__dirname, "..", "public", "help");

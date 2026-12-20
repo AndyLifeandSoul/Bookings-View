@@ -1,6 +1,6 @@
 /**
  * The in-app guide (Help). One article per feature, in plain words, with
- * screenshots of the demo venue (public/help, made by scripts/help-shots.js).
+ * screenshots of the demo venue (public/help, made by scripts/help-shots.mjs).
  * Settings pages link here with "How this works" (their help slug).
  */
 export interface HelpSection {
