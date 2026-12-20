@@ -10,7 +10,7 @@ import { ChatLauncher } from "@/components/support/chat-launcher";
 
 export const dynamic = "force-dynamic";
 
-/** Help and support (the guide, what's new, your requests), for every login: the same top bar they have everywhere else. */
+/** Help and support (the guide and your requests), for every login: the same top bar they have everywhere else. */
 export default async function SupportLayout({ children }: { children: React.ReactNode }) {
   const session = await getCurrentStaffSession();
   if (!session) redirect("/login?next=/support");

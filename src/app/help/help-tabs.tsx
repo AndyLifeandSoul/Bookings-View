@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Guide, What's new and (once there are some) Your requests. Contacting us comes from an article that didn't help. */
+/** Guide and (once there are some) Your requests. Contacting us comes from an article that didn't help. */
 export function HelpTabs({ hasRequests }: { hasRequests: boolean }) {
   const pathname = usePathname();
+  // One tab on its own says nothing: only show the row once there are requests to switch to.
+  if (!hasRequests) return null;
   const tabs = [
-    { href: "/help", label: "Guide", on: pathname === "/help" || (pathname.startsWith("/help/") && !pathname.startsWith("/help/whats-new")) },
-    { href: "/help/whats-new", label: "What's new", on: pathname.startsWith("/help/whats-new") },
-    ...(hasRequests ? [{ href: "/support/requests", label: "Your requests", on: pathname.startsWith("/support") }] : []),
+    { href: "/help", label: "Guide", on: pathname.startsWith("/help") },
+    { href: "/support/requests", label: "Your requests", on: pathname.startsWith("/support") },
   ];
   return (
     <nav className="mb-8 flex gap-1 border-b border-zinc-200">
