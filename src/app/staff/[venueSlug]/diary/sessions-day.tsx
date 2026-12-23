@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarOff, MessageSquareText, TriangleAlert } from "lucide-react";
+import { CalendarOff, MessageSquare, MessageSquareText, TriangleAlert } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { DiaryBooking } from "./diary-grid";
 
@@ -178,6 +178,12 @@ export function SessionsDay({
                       >
                         <span className="min-w-0 flex-1">
                           <span className="font-medium text-zinc-900">{b.customerName}</span>
+                          {b.hasUnreadMessage && (
+                            <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--info-soft)] px-1.5 py-0.5 align-middle text-[11px] font-medium text-[var(--info-soft-text)]">
+                              <MessageSquare className="h-3 w-3" strokeWidth={2.25} />
+                              Unread
+                            </span>
+                          )}
                           {b.partySize > 1 && <span className="ml-1.5 text-zinc-500">{b.partySize} places</span>}
                           {(b.notes || b.allergy) && (
                             <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-zinc-500">

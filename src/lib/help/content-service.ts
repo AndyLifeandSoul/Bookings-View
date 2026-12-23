@@ -306,20 +306,30 @@ export const SERVICE_ARTICLES: HelpArticle[] = [
     slug: "messages",
     title: "Messages",
     group: "Running service",
-    summary: "Replies from guests, on the booking they're about.",
+    summary: "Replies from guests: unread ones flagged, all of them on the booking they're about.",
     intro: "Every email a guest gets from you can be replied to. Their reply lands on the booking it's about and in Messages, so nothing gets lost in an inbox.",
     sections: [
       {
         heading: "Reading and answering",
         steps: [
           { text: "A number next to **Messages** in the top bar shows how many replies are unread." },
-          { text: "Open **Messages** to see them, newest first, each with the booking it's about." },
+          { text: "Open **Messages**. Unread replies are at the top in bold with a dot; below them is every reply from the last 60 days, newest first. **Replied** means someone has already answered it." },
           { text: "Click one to open the booking. Type your answer under **Messages**, in **Reply**, and press **Send reply**. It goes to the guest by email." },
+          { text: "Opening a booking marks its replies read. Not the one dealing with it? Press **Mark as unread** next to Messages on the booking and it goes back to the top of Messages for whoever is." },
+        ],
+      },
+      {
+        heading: "Where else replies show",
+        steps: [
+          { text: "On the **Enquiries** board, a card with an unread reply has a coloured edge and an **unread** label." },
+          { text: "In the **diary**, a booking with an unread reply has a speech bubble on it, and in the list down the side." },
         ],
       },
     ],
     questions: [
       { q: "Do replies also come to our email inbox?", a: "Yes. A copy goes to your venue's email address too, but answering from the booking keeps the whole conversation in one place." },
+      { q: "A reply I saw has gone from the top of Messages.", a: "Someone opened the booking, which marks it read. It's still in the list below, without the dot. Press Mark as unread on the booking to flag it again." },
+      { q: "A guest says they replied but nothing arrived.", a: "Check the booking's history for a line about an email that wasn't passed on (spam, an automatic reply, or more than 30 days after the booking). If there's nothing at all, contact us from Help." },
     ],
     openHref: "/admin/messages",
     openLabel: "Open Messages",

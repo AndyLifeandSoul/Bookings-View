@@ -2,6 +2,7 @@
 
 import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/client";
 import { getCurrentStaffSession } from "@/lib/auth/session";
 import { findTableConflicts } from "@/lib/staff/table-conflicts";
@@ -462,6 +463,30 @@ export async function markMessagesRead(formData: FormData): Promise<ActionResult
 
   revalidatePath(`/staff/${venueSlug}/bookings/${id}`);
   revalidatePath(`/staff/${venueSlug}/messages`);
+}
+
+/**
+ * Puts the guest's latest message back to unread, so it's flagged in
+ * Messages for whoever is handling it. Goes back to Messages straight
+ * away: staying on the booking would mark it read again.
+ */
+export async function markMessageUnread(formData: FormData): Promise<ActionResult> {
+  const id = String(formData.get("id") ?? "");
+  const venueId = String(formData.get("venueId") ?? "");
+  const venueSlug = String(formData.get("venueSlug") ?? "");
+  const access = await requireVenueAccess(venueId);
+  if ("error" in access) return access;
+
+  const latest = await prisma.message.findFirst({
+    where: { bookingId: id, direction: "INBOUND", booking: { venueId } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (!latest) return { error: "There's no message from the guest to mark unread." };
+  await prisma.message.update({ where: { id: latest.id }, data: { read: false } });
+  revalidatePath(`/staff/${venueSlug}/messages`);
+  revalidatePath("/admin/messages");
+  redirect(`/staff/${venueSlug}/messages`);
 }
 
 /**

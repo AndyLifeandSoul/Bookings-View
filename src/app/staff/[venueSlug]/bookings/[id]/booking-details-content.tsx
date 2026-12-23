@@ -29,6 +29,7 @@ import {
   chargeNoShowFeeAction,
   cancelBookingAction,
   emailConfirmation,
+  markMessageUnread,
 } from "./actions";
 import { DateSelect } from "@/components/date-select";
 import { EnquiryPanel } from "./enquiry-panel";
@@ -974,10 +975,20 @@ export async function BookingDetailsBody({
           </section>
 
           <section>
-            <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-zinc-900">
-              <MessageSquare className="h-4 w-4 text-zinc-400" strokeWidth={2.25} />
-              Messages
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-zinc-900">
+                <MessageSquare className="h-4 w-4 text-zinc-400" strokeWidth={2.25} />
+                Messages
+              </h2>
+              {booking.messages.some((m) => m.direction === "INBOUND") && (
+                <ActionForm action={markMessageUnread}>
+                  <input type="hidden" name="id" value={booking.id} />
+                  <input type="hidden" name="venueId" value={venue.id} />
+                  <input type="hidden" name="venueSlug" value={venue.slug} />
+                  <SubmitButton label="Mark as unread" pendingLabel="Marking..." className={buttonStyles("ghost", "sm")} />
+                </ActionForm>
+              )}
+            </div>
 
             {/* Which emails the guest has had, at a glance: the usual ones as ticks, then every email sent, newest first. */}
             <Card className="mt-3">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCirclePlus, CalendarClock, UserRound, Wallet } from "lucide-react";
+import { MessageCirclePlus, CalendarClock, UserRound, Wallet, MessageSquare } from "lucide-react";
 import { prisma } from "@/lib/db/client";
 import { requireStaffVenue } from "@/lib/staff/require-staff-venue";
 import { buttonStyles } from "@/components/ui/button";
@@ -52,6 +52,7 @@ export default async function EnquiriesPage({
       createdAt: true,
       assignedTo: { select: { name: true } },
       bookingType: { select: { name: true } },
+      _count: { select: { messages: { where: { direction: "INBOUND", read: false } } } },
     },
   });
 
@@ -115,7 +116,7 @@ export default async function EnquiriesPage({
             {col.cards.map((b) => {
               const due = b.followUpDate && b.followUpDate <= today;
               return (
-                <article key={b.id} className="rounded-xl border border-zinc-200 bg-white p-3 shadow-sm">
+                <article key={b.id} className={`rounded-xl border bg-white p-3 shadow-sm ${b._count.messages > 0 ? "border-[var(--accent)]" : "border-zinc-200"}`}>
                   <div className="flex items-start justify-between gap-2">
                     <Link href={`/staff/${venue.slug}/bookings/${b.id}`} className="min-w-0">
                       <p className="truncate font-semibold text-zinc-900 hover:text-[var(--accent)]">{b.customerName}</p>
@@ -124,6 +125,15 @@ export default async function EnquiriesPage({
                         {b.occasion ? `, ${occasionLabel(b.occasion)?.toLowerCase()}` : ""}
                       </p>
                     </Link>
+                    {b._count.messages > 0 && (
+                      <Link
+                        href={`/staff/${venue.slug}/bookings/${b.id}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--info-soft)] px-2 py-0.5 text-xs font-medium text-[var(--info-soft-text)]"
+                      >
+                        <MessageSquare className="h-3 w-3" strokeWidth={2.25} />
+                        {b._count.messages} unread
+                      </Link>
+                    )}
                     <span className="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-700">{b.partySize}</span>
                   </div>
                   <p className="mt-2 text-sm text-zinc-700">

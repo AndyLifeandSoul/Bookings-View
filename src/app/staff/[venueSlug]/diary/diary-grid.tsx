@@ -7,7 +7,7 @@ import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Star, ArrowLeftRight, Layers } from "lucide-react";
+import { Users2, LogIn, LogOut, ArrowRight, X, StickyNote, UtensilsCrossed, AlertTriangle, Star, ArrowLeftRight, Layers, MessageSquare } from "lucide-react";
 import { moveBookingTable, swapBookingTables, type MoveResult } from "./actions";
 import { checkInBooking, checkOutBooking, undoCheckOut } from "../bookings/[id]/actions";
 import { buttonStyles } from "@/components/ui/button";
@@ -544,7 +544,7 @@ export function DiaryGrid({
           dragging.current = false;
         }}
         onClick={(e) => openPopover(booking, e, fromTableId)}
-        title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}`}
+        title={`${booking.bookingTypeName} · ${booking.customerName} · ${booking.partySize} guests · ${clock(booking.startTime)}-${clock(booking.endTime)}${checkInOutTitle}${tagTitle}${allergyTitle}${occasionTitle}${noteTitle}${preOrderTitle}${booking.hasUnreadMessage ? " · Unread message" : ""}`}
         className={`absolute flex cursor-pointer flex-col overflow-clip rounded-md border text-left text-xs leading-tight shadow-sm transition-all duration-150 hover:z-10 hover:-translate-y-0.5 hover:shadow-md ${
           booking.checkedInAt ? CHECKED_IN_COLORS : (STATUS_COLORS[booking.status] ?? "bg-zinc-100 border-zinc-300 text-zinc-700")
         } ${lanes > 1 ? "ring-2 ring-red-500" : ""} ${!isPrimary ? "opacity-60 saturate-50" : ""}`}
@@ -562,6 +562,7 @@ export function DiaryGrid({
           {/* Sticks beside the table names when the block starts off to the left, so a running booking still shows who it is. */}
           <span className="sticky left-[184px] truncate">{!isPrimary ? `↳ ${booking.bookingTypeName}` : booking.bookingTypeName}</span>
           <span className="flex shrink-0 items-center gap-1">
+            {booking.hasUnreadMessage && <MessageSquare className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="Unread message" />}
             {booking.allergy && <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="Allergy" />}
             {booking.tags?.includes("VIP") && <Star className="h-2.5 w-2.5" strokeWidth={2.75} aria-label="VIP" />}
             {booking.hasPreOrder && <UtensilsCrossed className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />}
